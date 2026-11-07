@@ -24,7 +24,7 @@ export class CareAccessDeniedError extends Error {
  * instead of silently revoking it. A permissions object that DOES have
  * the key but sets it false is always honored.
  */
-function hasPermission(permissions: unknown, permission: CarePermission): boolean {
+export function hasPermission(permissions: unknown, permission: CarePermission): boolean {
   const p = typeof permissions === 'object' && permissions !== null ? (permissions as Record<string, unknown>) : {};
   if (permission in p) return p[permission] === true;
   return true;

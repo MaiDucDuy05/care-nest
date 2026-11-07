@@ -2,17 +2,29 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Mail, Send, HeartHandshake } from 'lucide-react';
+import { Mail, Send, HeartHandshake, Eye, Bell, Settings2 } from 'lucide-react';
+import type { CaregiverPermissions } from './caregiver-permission-chips';
 
 interface InviteFormProps {
-  onInvite: (email: string, relationship: 'FAMILY' | 'NURSE' | 'DOCTOR' | 'OTHER') => Promise<void>;
+  onInvite: (
+    email: string,
+    relationship: 'FAMILY' | 'NURSE' | 'DOCTOR' | 'OTHER',
+    permissions: CaregiverPermissions,
+  ) => Promise<void>;
   disabled?: boolean;
 }
+
+const DEFAULT_PERMISSIONS: CaregiverPermissions = {
+  viewHealth: true,
+  receiveAlerts: true,
+  manageDevices: false,
+};
 
 export function InviteForm({ onInvite, disabled }: InviteFormProps) {
   const t = useTranslations('caregivers');
   const [email, setEmail] = useState('');
   const [relationship, setRelationship] = useState<'FAMILY' | 'NURSE' | 'DOCTOR' | 'OTHER'>('FAMILY');
+  const [permissions, setPermissions] = useState<CaregiverPermissions>(DEFAULT_PERMISSIONS);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -29,9 +41,10 @@ export function InviteForm({ onInvite, disabled }: InviteFormProps) {
 
     setIsLoading(true);
     try {
-      await onInvite(email, relationship);
+      await onInvite(email, relationship, permissions);
       setSuccess(true);
       setEmail('');
+      setPermissions(DEFAULT_PERMISSIONS);
     } catch (err: any) {
       setError(err?.message || t('inviteError'));
     } finally {
@@ -119,6 +132,36 @@ export function InviteForm({ onInvite, disabled }: InviteFormProps) {
               </span>
             )}
           </button>
+        </div>
+
+        <div style={{ display: 'flex', gap: '16px', marginTop: '10px', flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={permissions.viewHealth}
+              onChange={(e) => setPermissions((p) => ({ ...p, viewHealth: e.target.checked }))}
+              disabled={disabled || isLoading}
+            />
+            <Eye size={14} /> Xem sinh hiệu
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={permissions.receiveAlerts}
+              onChange={(e) => setPermissions((p) => ({ ...p, receiveAlerts: e.target.checked }))}
+              disabled={disabled || isLoading}
+            />
+            <Bell size={14} /> Nhận SOS
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={permissions.manageDevices}
+              onChange={(e) => setPermissions((p) => ({ ...p, manageDevices: e.target.checked }))}
+              disabled={disabled || isLoading}
+            />
+            <Settings2 size={14} /> Quản lý thiết bị
+          </label>
         </div>
         {error && (
           <p style={{ color: 'var(--danger)', fontSize: '13px', marginTop: '6px', fontWeight: 500 }}>{error}</p>

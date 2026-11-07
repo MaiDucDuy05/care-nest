@@ -8,8 +8,12 @@ import {
 } from '@nestjs/common';
 import { CaregiversRepository } from './caregivers.repository.js';
 import { CaregiverInviteNotificationPublisher } from './caregiver-invite-notification.publisher.js';
-import { getPrismaClient } from '@carenest/database';
+import { PatientSummaryRepository } from './patient-summary.repository.js';
+import { AlertCountsClient } from './alert-counts.client.js';
+import { getPrismaClient, hasPermission } from '@carenest/database';
 import type { CaregiverInviteDto, CaregiverPermissionsDto } from './dto/caregiver.dto.js';
+
+const ONLINE_THRESHOLD_MS = 5 * 60 * 1000;
 
 const RESEND_THROTTLE_MS = 5 * 60 * 1000;
 
@@ -24,6 +28,8 @@ export class CaregiversService {
   constructor(
     private readonly repository: CaregiversRepository,
     private readonly notifier: CaregiverInviteNotificationPublisher,
+    private readonly patientSummary: PatientSummaryRepository,
+    private readonly alertCounts: AlertCountsClient,
   ) {}
 
   /**
@@ -104,13 +110,32 @@ export class CaregiversService {
   /**
    * List all patients / family members who invited the current user as
    * caretaker AND whom the current user has accepted. Includes active
-   * devices assigned to each patient.
+   * devices with an online/battery/latest-vitals snapshot and an open
+   * alert count, masked per the caregiver's own permissions — never rely
+   * on the frontend to hide fields the caller isn't allowed to see.
    */
-  async listPatients(caretakerId: string): Promise<any[]> {
+  async listPatients(caretakerId: string, authorizationHeader?: string): Promise<any[]> {
     const items = await this.repository.listForCaretaker(caretakerId);
+
+    const allDeviceIds = items.flatMap((c) =>
+      hasPermission(c.permissions, 'viewHealth') ? (c.user?.deviceAssignments || []).map((a: any) => a.device.id) : [],
+    );
+    const subjectIdsForAlerts = items
+      .filter((c) => hasPermission(c.permissions, 'receiveAlerts'))
+      .map((c) => c.user.id);
+
+    const [vitalsByDevice, alertCountsBySubject] = await Promise.all([
+      this.patientSummary.latestVitalsByDevice(allDeviceIds),
+      this.alertCounts.getOpenCounts(subjectIdsForAlerts, authorizationHeader),
+    ]);
+
+    const now = Date.now();
     return items.map((c) => {
       const patient = c.user;
+      const canViewHealth = hasPermission(c.permissions, 'viewHealth');
+      const canReceiveAlerts = hasPermission(c.permissions, 'receiveAlerts');
       const assignments = patient?.deviceAssignments || [];
+
       const devices = assignments.map((a: any) => ({
         ...a.device,
         assignmentId: a.id,
@@ -119,6 +144,8 @@ export class CaregiversService {
         patientPhone: patient.phone,
         relationship: c.relationship,
         permissions: c.permissions,
+        online: a.device.lastSeenAt ? now - new Date(a.device.lastSeenAt).getTime() < ONLINE_THRESHOLD_MS : false,
+        latestVitals: canViewHealth ? vitalsByDevice[a.device.id] ?? null : null,
       }));
 
       return {
@@ -132,6 +159,7 @@ export class CaregiversService {
         status: toCaregiverStatus(c),
         invitedAt: c.invitedAt,
         acceptedAt: c.acceptedAt,
+        openAlertCount: canReceiveAlerts ? alertCountsBySubject[patient.id] ?? 0 : null,
         devices,
       };
     });

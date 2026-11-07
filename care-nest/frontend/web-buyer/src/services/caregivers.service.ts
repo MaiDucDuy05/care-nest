@@ -23,6 +23,15 @@ export interface Caregiver {
   revokedAt?: string;
 }
 
+export interface LatestVitalsSnapshot {
+  heartRate?: number;
+  spo2?: number;
+  bpSys?: number;
+  bpDia?: number;
+  temp?: number;
+  measuredAt: string;
+}
+
 export interface PatientDevice {
   id: string;
   deviceId?: string;
@@ -30,7 +39,10 @@ export interface PatientDevice {
   model?: string;
   status?: string;
   batteryLevel?: number;
-  lastSeenAt?: string;
+  lastSeenAt?: string | null;
+  lastBattery?: number | null;
+  online?: boolean;
+  latestVitals?: LatestVitalsSnapshot | null;
   patientId: string;
   patientName: string;
   patientPhone?: string;
@@ -57,7 +69,22 @@ export interface PatientWithDevices {
   status: 'PENDING' | 'ACCEPTED' | 'REVOKED';
   invitedAt: string;
   acceptedAt?: string;
+  openAlertCount: number | null;
   devices: PatientDevice[];
+}
+
+export interface PendingInvitation {
+  id: string;
+  inviterUserId: string;
+  inviterName: string;
+  inviterEmail: string;
+  relationship: 'FAMILY' | 'NURSE' | 'DOCTOR' | 'OTHER';
+  permissions: {
+    viewHealth: boolean;
+    receiveAlerts: boolean;
+    manageDevices: boolean;
+  };
+  invitedAt: string;
 }
 
 function getAuthHeaders(): Record<string, string> {
@@ -131,6 +158,20 @@ export const caregiversService = {
   },
 
   /**
+   * Pending invitations addressed to the current user (as caretaker)
+   */
+  async listInvitations(): Promise<PendingInvitation[]> {
+    const res = await fetch(`${DEVICE_API}/api/v1/caregivers/invitations`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) {
+      if (res.status === 401) return [];
+      throw new Error(await res.text());
+    }
+    return res.json();
+  },
+
+  /**
    * Accept an invitation as a caregiver
    */
   async accept(caregiverId: string) {
@@ -139,6 +180,42 @@ export const caregiversService = {
       headers: getAuthHeaders(),
     });
     if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+
+  /**
+   * Decline an invitation as a caregiver
+   */
+  async decline(caregiverId: string) {
+    const res = await fetch(`${DEVICE_API}/api/v1/caregivers/${caregiverId}/decline`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+
+  /**
+   * Edit an existing (accepted) caregiver's permissions
+   */
+  async updatePermissions(
+    caregiverId: string,
+    permissions: { viewHealth: boolean; receiveAlerts: boolean; manageDevices: boolean },
+  ) {
+    const res = await fetch(`${DEVICE_API}/api/v1/caregivers/${caregiverId}/permissions`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ permissions }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      try {
+        const parsed = JSON.parse(errText);
+        throw new Error(parsed.message || errText);
+      } catch {
+        throw new Error(errText);
+      }
+    }
     return res.json();
   },
 
@@ -162,7 +239,15 @@ export const caregiversService = {
       method: 'POST',
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) {
+      const errText = await res.text();
+      try {
+        const parsed = JSON.parse(errText);
+        throw new Error(parsed.message || errText);
+      } catch {
+        throw new Error(errText);
+      }
+    }
     return res.json();
   },
 };

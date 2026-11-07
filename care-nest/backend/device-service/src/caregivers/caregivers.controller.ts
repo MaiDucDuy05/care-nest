@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Param, Body, Headers, UseGuards, BadRequestException } from '@nestjs/common';
 import { CaregiversService } from './caregivers.service.js';
 import { CaregiverInviteSchema, CaregiverPermissionsSchema } from './dto/caregiver.dto.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
@@ -41,8 +41,11 @@ export class CaregiversController {
   }
 
   @Get('patients')
-  async listPatients(@CurrentUser() user: { id: string }): Promise<any> {
-    return this.caregiversService.listPatients(user.id);
+  async listPatients(
+    @CurrentUser() user: { id: string },
+    @Headers('authorization') authorization?: string,
+  ): Promise<any> {
+    return this.caregiversService.listPatients(user.id, authorization);
   }
 
   @Post(':id/accept')
