@@ -15,18 +15,28 @@ import {
   Menu,
   X,
   PhoneCall,
+  HeartHandshake,
 } from 'lucide-react';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import { getToken } from '@/lib/api-client';
+import { caregiversService } from '@/services/caregivers.service';
 
 export function HealthHeader() {
   const pathname = usePathname();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sosModalOpen, setSosModalOpen] = useState(false);
+  const [pendingInvitations, setPendingInvitations] = useState(0);
 
   useEffect(() => {
-    setIsLoggedIn(!!getToken());
+    const loggedIn = !!getToken();
+    setIsLoggedIn(loggedIn);
+    if (loggedIn) {
+      caregiversService
+        .listInvitations()
+        .then((list) => setPendingInvitations(list.length))
+        .catch(() => undefined);
+    }
   }, []);
 
   const navItems = [
@@ -35,6 +45,12 @@ export function HealthHeader() {
       label: 'Tổng Quan Sinh Tồn',
       icon: Activity,
       exact: true,
+    },
+    {
+      href: '/health/patients',
+      label: 'Bệnh Nhân Của Tôi',
+      icon: HeartHandshake,
+      badge: pendingInvitations > 0 ? pendingInvitations : undefined,
     },
     {
       href: '/health/geofence',
@@ -190,6 +206,11 @@ export function HealthHeader() {
                       className={active ? 'text-teal-600' : 'text-slate-400'}
                     />
                     <span>{item.label}</span>
+                    {!!item.badge && (
+                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                        {item.badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -218,7 +239,12 @@ export function HealthHeader() {
                   }`}
                 >
                   <IconComponent size={18} className={active ? 'text-teal-600' : 'text-slate-400'} />
-                  <span>{item.label}</span>
+                  <span className="flex-1">{item.label}</span>
+                  {!!item.badge && (
+                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                      {item.badge}
+                    </span>
+                  )}
                 </Link>
               );
             })}

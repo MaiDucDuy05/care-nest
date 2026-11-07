@@ -7,6 +7,7 @@ import { InviteForm } from '@/components/caregivers/invite-form';
 import { CaregiverList } from '@/components/caregivers/caregiver-list';
 import type { Caregiver } from '@/services/caregivers.service';
 import { caregiversService } from '@/services/caregivers.service';
+import type { CaregiverPermissions } from '@/components/caregivers/caregiver-permission-chips';
 
 export default function CaregiversPage() {
   const t = useTranslations('caregivers');
@@ -32,8 +33,9 @@ export default function CaregiversPage() {
   const handleInvite = async (
     email: string,
     relationship: 'FAMILY' | 'NURSE' | 'DOCTOR' | 'OTHER' = 'FAMILY',
+    permissions: CaregiverPermissions,
   ) => {
-    const newCg = await caregiversService.invite(email, relationship);
+    const newCg = await caregiversService.invite(email, relationship, permissions);
     setCaregivers((prev) => [newCg, ...prev.filter((c) => c.id !== newCg.id)]);
   };
 
@@ -46,6 +48,11 @@ export default function CaregiversPage() {
 
   const handleResend = async (id: string) => {
     await caregiversService.resendInvite(id);
+  };
+
+  const handleUpdatePermissions = async (id: string, permissions: CaregiverPermissions) => {
+    const updated = await caregiversService.updatePermissions(id, permissions);
+    setCaregivers((prev) => prev.map((c) => (c.id === id ? { ...c, permissions: updated.permissions } : c)));
   };
 
   return (
@@ -83,6 +90,7 @@ export default function CaregiversPage() {
               caregivers={caregivers}
               onRevoke={handleRevoke}
               onResend={handleResend}
+              onUpdatePermissions={handleUpdatePermissions}
               isLoading={isLoading}
             />
           )}
