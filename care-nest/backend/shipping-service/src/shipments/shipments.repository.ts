@@ -29,6 +29,64 @@ export class ShipmentsRepository {
     });
   }
 
+  async listAdmin(
+    page = 1,
+    limit = 50,
+    filters: { status?: ShipmentStatus; carrier?: string; search?: string } = {},
+  ): Promise<{ shipments: any[]; total: number }> {
+    const skip = (page - 1) * limit;
+    const where: any = {};
+
+    if (filters.status) {
+      where.status = filters.status;
+    }
+    if (filters.carrier) {
+      where.carrier = filters.carrier;
+    }
+    if (filters.search) {
+      where.OR = [
+        { trackingCode: { contains: filters.search, mode: 'insensitive' } },
+        { order: { orderNumber: { contains: filters.search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [shipments, total] = await Promise.all([
+      this.prisma.shipment.findMany({
+        where,
+        include: {
+          order: {
+            include: {
+              buyer: { select: { id: true, fullName: true, email: true } },
+              items: true,
+            },
+          },
+          seller: { select: { id: true, storeName: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.shipment.count({ where }),
+    ]);
+
+    return { shipments, total };
+  }
+
+  async findAdminById(id: string): Promise<any> {
+    return this.prisma.shipment.findUnique({
+      where: { id },
+      include: {
+        order: {
+          include: {
+            buyer: { select: { id: true, fullName: true, email: true } },
+            items: true,
+          },
+        },
+        seller: { select: { id: true, storeName: true } },
+      },
+    });
+  }
+
   async create(data: {
     orderId: string;
     sellerId: string;

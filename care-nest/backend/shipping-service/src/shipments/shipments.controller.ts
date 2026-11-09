@@ -39,6 +39,29 @@ export class ShipmentsController {
     return this.shipmentsService.create(dto);
   }
 
+  @Get('admin/providers')
+  async getProviders() {
+    return this.shipmentsService.getProvidersHealth();
+  }
+
+  @Get('admin/failover')
+  async getFailover(@Query('limit') limit?: string) {
+    const lim = Math.min(parseInt(limit || '50', 10) || 50, 100);
+    return this.shipmentsService.getFailoverEvents(lim);
+  }
+
+  @Get('admin/:id')
+  async getAdminOne(@Param('id') id: string) {
+    return this.shipmentsService.getAdminById(id);
+  }
+
+  @Get('admin')
+  async listAdmin(@Query() query: any) {
+    const page = Math.max(1, parseInt(query.page || '1', 10) || 1);
+    const limit = Math.min(Math.max(1, parseInt(query.limit || '50', 10) || 50), 100);
+    return this.shipmentsService.listAdmin(page, limit, query);
+  }
+
   @Get(':id')
   async getById(@Param('id') id: string) {
     return this.shipmentsService.getById(id);

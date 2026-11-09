@@ -362,7 +362,7 @@ export const apiClient = {
       status?: string;
       carrier?: string;
       search?: string;
-    }) {
+    }, token?: string) {
       const q = new URLSearchParams();
       if (params?.page) q.set('page', String(params.page));
       if (params?.limit) q.set('limit', String(params.limit ?? 50));
@@ -370,7 +370,7 @@ export const apiClient = {
       if (params?.carrier) q.set('carrier', params.carrier);
       if (params?.search) q.set('search', params.search);
       const res = await fetch(`${SHIPPING_API}/api/v1/shipments/admin?${q}`, {
-        headers: authHeaders(),
+        headers: authHeaders(token),
       });
       return handleResponse<ShipmentListResponse>(res);
     },
@@ -380,11 +380,11 @@ export const apiClient = {
       });
       return handleResponse<ShipmentDetailResponse>(res);
     },
-    async listFailoverEvents(params?: { limit?: number }) {
+    async listFailoverEvents(params?: { limit?: number }, token?: string) {
       const q = new URLSearchParams();
       if (params?.limit) q.set('limit', String(params.limit ?? 100));
       const res = await fetch(`${SHIPPING_API}/api/v1/shipments/admin/failover?${q}`, {
-        headers: authHeaders(),
+        headers: authHeaders(token),
       });
       return handleResponse<FailoverEventsResponse>(res);
     },
@@ -516,6 +516,7 @@ export interface AlertAdmin {
   type: string;
   severity: string;
   message: string;
+  source?: string;
   userId?: string;
   userName?: string;
   deviceId?: string;
