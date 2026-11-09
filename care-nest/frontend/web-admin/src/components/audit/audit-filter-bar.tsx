@@ -6,8 +6,8 @@ import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import type { AuditFilters } from '@/lib/hooks/use-audit-filter';
 
-const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'ACTIVATE', 'DEACTIVATE', 'LOGIN', 'LOGOUT', 'EXPORT', 'IMPORT', 'APPROVE', 'REJECT'];
-const ENTITY_TYPES = ['User', 'KycDocument', 'Product', 'Order', 'Subscription', 'Shipment', 'Alert', 'NotificationPreference'];
+const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'ACTIVATE', 'DEACTIVATE', 'LOGIN', 'LOGOUT', 'EXPORT', 'IMPORT', 'APPROVE', 'REJECT', 'READ', 'OTHER'];
+const ENTITY_TYPES = ['User', 'Seller', 'KycDocument', 'Product', 'Order', 'Subscription', 'Shipment', 'Alert', 'Device', 'Category', 'Payment', 'Geofence', 'Caregiver', 'Review', 'Notification', 'NotificationPreference', 'System'];
 
 interface AuditFilterBarProps {
   filters: AuditFilters;

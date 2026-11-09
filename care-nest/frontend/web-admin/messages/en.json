@@ -404,7 +404,9 @@
       "EXPORT": "Export",
       "IMPORT": "Import",
       "APPROVE": "Approve",
-      "REJECT": "Reject"
+      "REJECT": "Reject",
+      "READ": "Read / View",
+      "OTHER": "Other"
     },
     "filterByActor": "Filter by actor",
     "filterByAction": "Filter by action",
@@ -420,13 +422,22 @@
     "noEventsDesc": "Try adjusting filters or date range",
     "entityTypes": {
       "User": "User",
+      "Seller": "Seller",
       "KycDocument": "KYC Document",
       "Product": "Product",
       "Order": "Order",
       "Subscription": "Subscription",
       "Shipment": "Shipment",
       "Alert": "Alert",
-      "NotificationPreference": "Notification Preference"
+      "Device": "Device",
+      "Category": "Category",
+      "Payment": "Payment",
+      "Geofence": "Geofence",
+      "Caregiver": "Caregiver",
+      "Review": "Review",
+      "Notification": "Notification",
+      "NotificationPreference": "Notification Preference",
+      "System": "System"
     },
     "diffViewer": "Change Details",
     "added": "Added",
@@ -485,6 +496,7 @@
     "shipments": "Shipments",
     "failoverEvents": "Failover Events",
     "searchPlaceholder": "Search by tracking number...",
+    "allStatuses": "All statuses",
     "shipmentId": "Shipment ID",
     "orderId": "Order ID",
     "user": "User",

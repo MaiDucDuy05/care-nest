@@ -404,7 +404,9 @@
       "EXPORT": "Xuất dữ liệu",
       "IMPORT": "Nhập dữ liệu",
       "APPROVE": "Phê duyệt",
-      "REJECT": "Từ chối"
+      "REJECT": "Từ chối",
+      "READ": "Đọc / Xem",
+      "OTHER": "Khác"
     },
     "filterByActor": "Lọc theo người thực hiện",
     "filterByAction": "Lọc theo hành động",
@@ -420,13 +422,22 @@
     "noEventsDesc": "Thử thay đổi bộ lọc hoặc khoảng ngày",
     "entityTypes": {
       "User": "Người dùng",
+      "Seller": "Nhà bán hàng",
       "KycDocument": "Hồ sơ KYC",
       "Product": "Sản phẩm",
       "Order": "Đơn hàng",
       "Subscription": "Gói dịch vụ",
       "Shipment": "Vận đơn",
       "Alert": "Cảnh báo",
-      "NotificationPreference": "Tùy chọn thông báo"
+      "Device": "Thiết bị",
+      "Category": "Danh mục",
+      "Payment": "Thanh toán",
+      "Geofence": "Vùng an toàn",
+      "Caregiver": "Người chăm sóc",
+      "Review": "Đánh giá",
+      "Notification": "Thông báo",
+      "NotificationPreference": "Tùy chọn thông báo",
+      "System": "Hệ thống"
     },
     "diffViewer": "Chi tiết thay đổi",
     "added": "Thêm",
@@ -485,6 +496,7 @@
     "shipments": "Danh sách vận đơn",
     "failoverEvents": "Sự kiện failover",
     "searchPlaceholder": "Tìm theo mã vận đơn...",
+    "allStatuses": "Tất cả trạng thái",
     "shipmentId": "ID Vận đơn",
     "orderId": "Mã đơn hàng",
     "user": "Người dùng",

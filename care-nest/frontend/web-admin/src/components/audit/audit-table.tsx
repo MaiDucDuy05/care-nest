@@ -29,11 +29,29 @@ const actionVariant: Record<string, 'success' | 'danger' | 'warning' | 'info' | 
   IMPORT: 'secondary',
   APPROVE: 'success',
   REJECT: 'danger',
+  READ: 'secondary',
+  OTHER: 'secondary',
 };
 
 export function AuditTable({ data, loading, onView, page, totalPages, onPageChange }: AuditTableProps) {
   const t = useTranslations('audit');
   const tCommon = useTranslations('common');
+
+  const getActionLabel = (act: string) => {
+    try {
+      return t.has(`actions.${act}`) ? t(`actions.${act}`) : act;
+    } catch {
+      return act;
+    }
+  };
+
+  const getEntityLabel = (ent: string) => {
+    try {
+      return t.has(`entityTypes.${ent}`) ? t(`entityTypes.${ent}`) : ent;
+    } catch {
+      return ent;
+    }
+  };
 
   return (
     <>
@@ -50,11 +68,11 @@ export function AuditTable({ data, loading, onView, page, totalPages, onPageChan
           )},
           { key: 'action', header: t('action'), render: (r) => (
             <Badge variant={actionVariant[r.action] || 'default'}>
-              {t(`actions.${r.action}`)}
+              {getActionLabel(r.action)}
             </Badge>
           )},
           { key: 'entityType', header: t('entityType'), render: (r) => (
-            <Badge variant="secondary">{t(`entityTypes.${r.entityType}`) || r.entityType}</Badge>
+            <Badge variant="secondary">{getEntityLabel(r.entityType)}</Badge>
           )},
           { key: 'entityId', header: t('entityId'), render: (r) => (
             <span style={{ fontFamily: 'monospace', fontSize: '12px' }}>{r.entityId.slice(0, 12)}...</span>

@@ -6,11 +6,17 @@ let socket: Socket | null = null;
 
 export function getSocket(): Socket {
   if (!socket) {
-    const alertApi = process.env.NEXT_PUBLIC_ALERT_API_URL || 'http://localhost:3007';
-    socket = io(alertApi, {
-      path: '/socket.io',
+    const alertWsUrl =
+      process.env.NEXT_PUBLIC_ALERT_WS_URL ||
+      (process.env.NEXT_PUBLIC_ALERT_API_URL && !process.env.NEXT_PUBLIC_ALERT_API_URL.includes(':8080')
+        ? process.env.NEXT_PUBLIC_ALERT_API_URL
+        : 'http://localhost:3007');
+
+    socket = io(alertWsUrl, {
+      path: '/alerts',
       autoConnect: false,
-      reconnectionAttempts: 10,
+      reconnection: true,
+      reconnectionAttempts: 20,
       reconnectionDelay: 1000,
     });
   }
@@ -20,7 +26,9 @@ export function getSocket(): Socket {
 export function connectAlertFeed(token: string) {
   const s = getSocket();
   s.auth = { token };
-  s.connect();
+  if (!s.connected) {
+    s.connect();
+  }
   return s;
 }
 

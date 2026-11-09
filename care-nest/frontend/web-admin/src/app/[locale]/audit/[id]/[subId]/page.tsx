@@ -27,6 +27,8 @@ export default function AuditEntityPage() {
       .finally(() => setLoading(false));
   }, [entityType, entityId]);
 
+  const entityTypeLabel = t.has(`entityTypes.${entityType}`) ? t(`entityTypes.${entityType}`) : entityType;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -34,7 +36,7 @@ export default function AuditEntityPage() {
         <div>
           <h1 style={{ fontSize: '22px', fontWeight: 800 }}>{t('title')}</h1>
           <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-            {t(`entityTypes.${entityType}`) || entityType} · {entityId.slice(0, 12)}...
+            {entityTypeLabel} · {entityId.slice(0, 12)}...
           </p>
         </div>
       </div>

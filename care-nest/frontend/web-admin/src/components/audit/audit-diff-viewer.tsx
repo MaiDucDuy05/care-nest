@@ -24,6 +24,22 @@ export function AuditDiffViewer({ event, open, onClose }: AuditDiffViewerProps) 
   const allKeys = new Set([...(before ? Object.keys(before) : []), ...(after ? Object.keys(after) : [])]);
   const fields = Array.from(allKeys).filter((k) => !['password', 'token', 'secret', 'apiKey'].some((s) => k.toLowerCase().includes(s)));
 
+  const getActionLabel = (act: string) => {
+    try {
+      return t.has(`actions.${act}`) ? t(`actions.${act}`) : act;
+    } catch {
+      return act;
+    }
+  };
+
+  const getEntityLabel = (ent: string) => {
+    try {
+      return t.has(`entityTypes.${ent}`) ? t(`entityTypes.${ent}`) : ent;
+    } catch {
+      return ent;
+    }
+  };
+
   return (
     <Modal open={open} onClose={onClose} title={t('diffViewer')} size="lg">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -32,8 +48,8 @@ export function AuditDiffViewer({ event, open, onClose }: AuditDiffViewerProps) 
           <div><span style={{ color: 'var(--text-muted)' }}>{t('eventId')}:</span> <span style={{ fontFamily: 'monospace' }}>{event.id.slice(0, 8)}...</span></div>
           <div><span style={{ color: 'var(--text-muted)' }}>{t('actor')}:</span> {event.actorEmail}</div>
           <div><span style={{ color: 'var(--text-muted)' }}>{t('timestamp')}:</span> {formatDateTime(event.createdAt)}</div>
-          <div><span style={{ color: 'var(--text-muted)' }}>{t('action')}:</span> <Badge variant="info">{t(`actions.${event.action}`)}</Badge></div>
-          <div><span style={{ color: 'var(--text-muted)' }}>{t('entityType')}:</span> <Badge variant="secondary">{t(`entityTypes.${event.entityType}`) || event.entityType}</Badge></div>
+          <div><span style={{ color: 'var(--text-muted)' }}>{t('action')}:</span> <Badge variant="info">{getActionLabel(event.action)}</Badge></div>
+          <div><span style={{ color: 'var(--text-muted)' }}>{t('entityType')}:</span> <Badge variant="secondary">{getEntityLabel(event.entityType)}</Badge></div>
           <div><span style={{ color: 'var(--text-muted)' }}>{t('entityId')}:</span> <span style={{ fontFamily: 'monospace' }}>{event.entityId.slice(0, 12)}...</span></div>
         </div>
 
