@@ -93,7 +93,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           prefixIcon: Icon(Icons.history),
                         ),
                         isExpanded: true,
-                        initialValue: null,
+                        value: null,
                         hint: const Text('Select a past config…'),
                         items: List.generate(
                           _history.length,
@@ -144,7 +144,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<DeviceType>(
-                      initialValue: _deviceType,
+                      value: _deviceType,
                       decoration: const InputDecoration(
                         labelText: 'Device Type',
                         border: OutlineInputBorder(),

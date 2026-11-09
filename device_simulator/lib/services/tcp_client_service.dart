@@ -88,6 +88,12 @@ class TcpClientService {
     }
   }
 
+  void sendLogin() => _write('login');
+
+  void sendSOS() => _write('SOS');
+
+  void sendFall() => _write('fall');
+
   void sendLK(int steps, int overturn, int battery) =>
       _write('LK,$steps,$overturn,$battery');
 

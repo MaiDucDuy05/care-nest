@@ -22,9 +22,9 @@ class StatusHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          Text(
+          const Text(
             'Mock Device Simulator',
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'monospace',
               fontWeight: FontWeight.bold,
               fontSize: 14,

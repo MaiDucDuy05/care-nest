@@ -1,11 +1,29 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/device_config.dart';
+import '../models/scenario_settings.dart';
 
 class ConfigStorage {
   static const _key = 'device_config_v1';
   static const _historyKey = 'device_config_history_v1';
+  static const _scenarioKey = 'scenario_settings_v1';
   static const _maxHistory = 10;
+
+  Future<ScenarioSettings> loadScenarioSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_scenarioKey);
+    if (raw == null) return ScenarioSettings();
+    try {
+      return ScenarioSettings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return ScenarioSettings();
+    }
+  }
+
+  Future<void> saveScenarioSettings(ScenarioSettings settings) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_scenarioKey, jsonEncode(settings.toJson()));
+  }
 
   Future<DeviceConfig?> load() async {
     final prefs = await SharedPreferences.getInstance();

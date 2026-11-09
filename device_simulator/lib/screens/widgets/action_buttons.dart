@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/log_entry.dart';
 import '../../providers/device_provider.dart';
+import 'scenario_settings_dialog.dart';
 
 class ActionButtons extends StatefulWidget {
   const ActionButtons({super.key});
@@ -11,8 +12,10 @@ class ActionButtons extends StatefulWidget {
 }
 
 class _ActionButtonsState extends State<ActionButtons> {
+  int _selectedTab = 0; // 0: Kịch bản test nhanh, 1: Lệnh thủ công
+
   final _rawCmd = TextEditingController(text: 'LK,0,0,85');
-  // BPHRT — persisted between dialog opens
+  // BPHRT
   final _bpHigh = TextEditingController(text: '120');
   final _bpLow = TextEditingController(text: '80');
   final _bpHr = TextEditingController(text: '72');
@@ -31,11 +34,11 @@ class _ActionButtonsState extends State<ActionButtons> {
   // UD
   final _udLat = TextEditingController(text: '21.020414');
   final _udLon = TextEditingController(text: '105.791226');
-  final _udFix = TextEditingController(text: 'V');
+  final _udFix = TextEditingController(text: 'A');
   final _udSpeed = TextEditingController(text: '0');
   final _udDir = TextEditingController(text: '0');
   final _udAlt = TextEditingController(text: '0');
-  final _udSats = TextEditingController(text: '0');
+  final _udSats = TextEditingController(text: '8');
   final _udGsm = TextEditingController(text: '74');
   final _udBattery = TextEditingController(text: '85');
   final _udSteps = TextEditingController(text: '0');
@@ -115,180 +118,461 @@ class _ActionButtonsState extends State<ActionButtons> {
     );
   }
 
+  void _openScenarioSettings(DeviceProvider p) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => ScenarioSettingsDialog(
+        initialSettings: p.scenarioSettings,
+        onSave: (updated) {
+          p.updateScenarioSettings(updated);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Đã lưu cài đặt kịch bản & tự động gửi!'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.watch<DeviceProvider>();
     final online = p.status == DeviceStatus.online;
     final offline = p.status == DeviceStatus.offline;
+    final s = p.scenarioSettings;
 
     return Container(
       color: const Color(0xFF161B22),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          // Row 1: Connection & Main Controls & Auto Toggle
+          Row(
             children: [
-              _Btn('Connect', offline ? p.connect : null),
-              _Btn('Disconnect', !offline ? p.disconnect : null),
-              _Btn('Clear Log', p.clearLogs),
-              _Btn('Settings', p.openSettings),
-            ],
-          ),
-          const Divider(height: 16, color: Color(0xFF30363D)),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Builder(
-                builder: (btnCtx) => _Btn(
-                  'LK Battery',
-                  () => _showBatteryPopup(btnCtx, p),
+              Wrap(
+                spacing: 8,
+                children: [
+                  _Btn(
+                    'Connect',
+                    offline ? p.connect : null,
+                    color: const Color(0xFF238636),
+                  ),
+                  _Btn('Disconnect', !offline ? p.disconnect : null),
+                  _Btn('Clear Log', p.clearLogs),
+                  _Btn('Device Config', p.openSettings),
+                ],
+              ),
+              const Spacer(),
+              // Scenario Settings Button
+              OutlinedButton.icon(
+                onPressed: () => _openScenarioSettings(p),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF58A6FF),
+                  side: const BorderSide(color: Color(0xFF388BFD)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                icon: const Icon(Icons.settings, size: 16),
+                label: const Text('⚙️ Cài đặt Kịch bản'),
+              ),
+              const SizedBox(width: 12),
+              // Auto Mode Switch
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.isAutoSimulating
+                      ? const Color(0xFF1F6FEB).withOpacity(0.2)
+                      : const Color(0xFF21262D),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: p.isAutoSimulating
+                        ? const Color(0xFF58A6FF)
+                        : const Color(0xFF30363D),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      p.isAutoSimulating ? Icons.autorenew : Icons.play_disabled,
+                      size: 16,
+                      color: p.isAutoSimulating ? const Color(0xFF58A6FF) : Colors.grey,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      p.isAutoSimulating
+                          ? 'Auto (${s.autoIntervalSeconds}s): ON'
+                          : 'Auto: OFF',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: p.isAutoSimulating ? const Color(0xFF58A6FF) : Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Switch(
+                      value: p.isAutoSimulating,
+                      onChanged: online ? (_) => p.toggleAutoSimulation() : null,
+                      activeColor: const Color(0xFF58A6FF),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ],
                 ),
               ),
-              _Btn(
-                'Raw',
-                online
-                    ? () => _showParamDialog(
-                          title: 'Raw Command',
-                          fields: [_Field('Command', _rawCmd)],
-                          onSend: () {
-                            final cmd = _rawCmd.text.trim();
-                            if (cmd.isNotEmpty) p.sendRaw(cmd);
-                          },
-                        )
-                    : null,
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // Row 2: Tab Bar Switcher
+          Row(
+            children: [
+              _TabBtn(
+                label: '⚡ Kịch bản Test Nhanh (1-Chạm)',
+                selected: _selectedTab == 0,
+                onTap: () => setState(() => _selectedTab = 0),
               ),
-              _Btn(
-                'BPHRT',
-                online
-                    ? () => _showParamDialog(
-                          title: 'BPHRT',
-                          fields: [
-                            _Field('High', _bpHigh),
-                            _Field('Low', _bpLow),
-                            _Field('HR', _bpHr),
-                            _Field('Height', _bpHeight),
-                            _Field('Gender', _bpGender),
-                            _Field('Age', _bpAge),
-                            _Field('Weight', _bpWeight),
-                          ],
-                          onSend: () {
-                            final vals = [
-                              _parseInt(_bpHigh, 'High'),
-                              _parseInt(_bpLow, 'Low'),
-                              _parseInt(_bpHr, 'HR'),
-                              _parseInt(_bpHeight, 'Height'),
-                              _parseInt(_bpGender, 'Gender'),
-                              _parseInt(_bpAge, 'Age'),
-                              _parseInt(_bpWeight, 'Weight'),
-                            ];
-                            if (vals.every((v) => v != null)) {
-                              p.sendBphrt(
-                                high: vals[0]!, low: vals[1]!, hr: vals[2]!,
-                                height: vals[3]!, gender: vals[4]!,
-                                age: vals[5]!, weight: vals[6]!,
-                              );
-                            }
-                          },
-                        )
-                    : null,
-              ),
-              _Btn(
-                'Oxygen',
-                online
-                    ? () => _showParamDialog(
-                          title: 'Oxygen',
-                          fields: [
-                            _Field('type', _oxType),
-                            _Field('oxy', _oxOxy),
-                          ],
-                          onSend: () {
-                            final t = _parseInt(_oxType, 'type');
-                            final o = _parseDouble(_oxOxy, 'oxy');
-                            if (t != null && o != null) p.sendOxygen(type: t, oxy: o);
-                          },
-                        )
-                    : null,
-              ),
-              _Btn(
-                'Btemp2',
-                online
-                    ? () => _showParamDialog(
-                          title: 'Btemp2',
-                          fields: [
-                            _Field('Type', _tmpType),
-                            _Field('Temp', _tmpTemp),
-                          ],
-                          onSend: () {
-                            final t = _parseInt(_tmpType, 'Type');
-                            final temp = _parseDouble(_tmpTemp, 'Temp');
-                            if (t != null && temp != null) p.sendBtemp2(type: t, temp: temp);
-                          },
-                        )
-                    : null,
-              ),
-              _Btn(
-                'RYIMEI',
-                online
-                    ? () => _showParamDialog(
-                          title: 'RYIMEI',
-                          fields: [_Field('IMEI', _ryimeiImei)],
-                          onSend: () {
-                            final imei = _ryimeiImei.text.trim();
-                            if (imei.isNotEmpty) p.sendRaw('RYIMEI,$imei');
-                          },
-                        )
-                    : null,
-              ),
-              _Btn(
-                'UD',
-                online
-                    ? () => _showParamDialog(
-                          title: 'UD (Location)',
-                          fields: [
-                            _Field('Lat', _udLat),
-                            _Field('Lon', _udLon),
-                            _Field('Fix (A/V)', _udFix),
-                            _Field('Speed', _udSpeed),
-                            _Field('Direction', _udDir),
-                            _Field('Altitude', _udAlt),
-                            _Field('Satellites', _udSats),
-                            _Field('GSM Signal', _udGsm),
-                            _Field('Battery', _udBattery),
-                            _Field('Steps', _udSteps),
-                          ],
-                          onSend: () {
-                            final lat = _parseDouble(_udLat, 'Lat');
-                            final lon = _parseDouble(_udLon, 'Lon');
-                            final speed = _parseDouble(_udSpeed, 'Speed');
-                            final dir = _parseDouble(_udDir, 'Direction');
-                            final alt = _parseDouble(_udAlt, 'Altitude');
-                            final sats = _parseInt(_udSats, 'Satellites');
-                            final gsm = _parseInt(_udGsm, 'GSM Signal');
-                            final bat = _parseInt(_udBattery, 'Battery');
-                            final steps = _parseInt(_udSteps, 'Steps');
-                            if (lat != null && lon != null && speed != null &&
-                                dir != null && alt != null && sats != null &&
-                                gsm != null && bat != null && steps != null) {
-                              p.sendUd(
-                                lat: lat, lon: lon,
-                                gpsFix: _udFix.text.trim().toUpperCase() == 'A',
-                                speed: speed, direction: dir, altitude: alt,
-                                satellites: sats, gsmSignal: gsm,
-                                battery: bat, steps: steps,
-                              );
-                            }
-                          },
-                        )
-                    : null,
+              const SizedBox(width: 8),
+              _TabBtn(
+                label: '🛠️ Lệnh Gốc Thủ Công (Manual)',
+                selected: _selectedTab == 1,
+                onTap: () => setState(() => _selectedTab = 1),
               ),
             ],
           ),
+
+          const SizedBox(height: 10),
+
+          // Row 3: Tab Content
+          if (_selectedTab == 0) ...[
+            // Tab 0: Quick Scenarios
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                // 1. Normal
+                _ScenarioBtn(
+                  label: '🟢 Khỏe mạnh (Bình thường)',
+                  tooltip: 'Gửi đồng thời: HR ${s.normalHr}, BP ${s.normalSys}/${s.normalDia}, SpO2 ${s.normalOxy}%, ${s.normalTemp}°C, GPS nhà, Pin ${s.normalBattery}%',
+                  backgroundColor: const Color(0xFF238636),
+                  onPressed: online ? p.sendNormalBatch : null,
+                ),
+                // 2. SOS
+                _ScenarioBtn(
+                  label: '🚨 SOS Khẩn cấp',
+                  tooltip: 'Gửi gói tin cứu hộ SOS ngay lập tức',
+                  backgroundColor: const Color(0xFFDA3633),
+                  onPressed: online ? p.sendSos : null,
+                ),
+                // 3. Fall
+                _ScenarioBtn(
+                  label: '🤸 Phát hiện Ngã (Fall)',
+                  tooltip: 'Gửi tín hiệu cảm biến phát hiện ngã',
+                  backgroundColor: const Color(0xFFD29922),
+                  onPressed: online ? p.sendFall : null,
+                ),
+                // 4. Low SpO2
+                _ScenarioBtn(
+                  label: '🫁 Tụt Oxy (${s.lowOxy}%)',
+                  tooltip: 'Cảnh báo suy hô hấp: SpO2 < 92%',
+                  backgroundColor: const Color(0xFF8957E5),
+                  onPressed: online ? p.sendScenarioLowOxygen : null,
+                ),
+                // 5. High Fever
+                _ScenarioBtn(
+                  label: '🌡️ Sốt cao (${s.highTemp}°C)',
+                  tooltip: 'Cảnh báo sốt cao: Thân nhiệt >= 38.5°C',
+                  backgroundColor: const Color(0xFFE36209),
+                  onPressed: online ? p.sendScenarioHighFever : null,
+                ),
+                // 6. Hypothermia
+                _ScenarioBtn(
+                  label: '🥶 Hạ thân nhiệt (${s.lowTemp}°C)',
+                  tooltip: 'Cảnh báo hạ nhiệt: Thân nhiệt < 35.0°C',
+                  backgroundColor: const Color(0xFF0075CA),
+                  onPressed: online ? p.sendScenarioHypothermia : null,
+                ),
+                // 7. High HR
+                _ScenarioBtn(
+                  label: '💓 Tim nhanh (${s.highHr} bpm)',
+                  tooltip: 'Cảnh báo tim đập nhanh: HR > 120 bpm',
+                  backgroundColor: const Color(0xFFD03592),
+                  onPressed: online ? p.sendScenarioTachycardia : null,
+                ),
+                // 8. Low HR
+                _ScenarioBtn(
+                  label: '💔 Tim chậm (${s.lowHr} bpm)',
+                  tooltip: 'Cảnh báo tim đập chậm: HR < 50 bpm',
+                  backgroundColor: const Color(0xFF6E40C9),
+                  onPressed: online ? p.sendScenarioBradycardia : null,
+                ),
+                // 9. High BP
+                _ScenarioBtn(
+                  label: '🩸 H.Áp cao (${s.highSys}/${s.highDia})',
+                  tooltip: 'Cảnh báo tăng huyết áp kịch phát (>=180/120)',
+                  backgroundColor: const Color(0xFFB62324),
+                  onPressed: online ? p.sendScenarioHypertension : null,
+                ),
+                // 10. Low BP
+                _ScenarioBtn(
+                  label: '📉 H.Áp thấp (${s.lowSys}/${s.lowDia})',
+                  tooltip: 'Cảnh báo tụt huyết áp (<90/60)',
+                  backgroundColor: const Color(0xFF9E6A03),
+                  onPressed: online ? p.sendScenarioHypotension : null,
+                ),
+                // 11. Geofence Alert
+                _ScenarioBtn(
+                  label: '📍 Rời vùng an toàn (GPS Lạ)',
+                  tooltip: 'Bắn toạ độ ngoài vùng Geofence (Sân bay Nội Bài)',
+                  backgroundColor: const Color(0xFF1F6FEB),
+                  onPressed: online ? p.sendScenarioGeofenceBreach : null,
+                ),
+                // 12. Low Battery
+                _ScenarioBtn(
+                  label: '🔋 Pin yếu (${s.lowBattery}%)',
+                  tooltip: 'Cảnh báo sắp hết pin: Pin 10%',
+                  backgroundColor: const Color(0xFF5A5A5A),
+                  onPressed: online ? p.sendScenarioLowBattery : null,
+                ),
+                // 13. Login
+                _ScenarioBtn(
+                  label: '🔑 Gửi Gói Login',
+                  tooltip: 'Gửi gói tin login xác thực thiết bị với Gateway',
+                  backgroundColor: const Color(0xFF30363D),
+                  onPressed: online ? p.sendLogin : null,
+                ),
+              ],
+            ),
+          ] else ...[
+            // Tab 1: Manual Raw Commands
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Builder(
+                  builder: (btnCtx) => _Btn(
+                    'LK Battery',
+                    () => _showBatteryPopup(btnCtx, p),
+                  ),
+                ),
+                _Btn(
+                  'Raw',
+                  online
+                      ? () => _showParamDialog(
+                            title: 'Raw Command',
+                            fields: [_Field('Command', _rawCmd)],
+                            onSend: () {
+                              final cmd = _rawCmd.text.trim();
+                              if (cmd.isNotEmpty) p.sendRaw(cmd);
+                            },
+                          )
+                      : null,
+                ),
+                _Btn(
+                  'BPHRT',
+                  online
+                      ? () => _showParamDialog(
+                            title: 'BPHRT',
+                            fields: [
+                              _Field('High', _bpHigh),
+                              _Field('Low', _bpLow),
+                              _Field('HR', _bpHr),
+                              _Field('Height', _bpHeight),
+                              _Field('Gender', _bpGender),
+                              _Field('Age', _bpAge),
+                              _Field('Weight', _bpWeight),
+                            ],
+                            onSend: () {
+                              final vals = [
+                                _parseInt(_bpHigh, 'High'),
+                                _parseInt(_bpLow, 'Low'),
+                                _parseInt(_bpHr, 'HR'),
+                                _parseInt(_bpHeight, 'Height'),
+                                _parseInt(_bpGender, 'Gender'),
+                                _parseInt(_bpAge, 'Age'),
+                                _parseInt(_bpWeight, 'Weight'),
+                              ];
+                              if (vals.every((v) => v != null)) {
+                                p.sendBphrt(
+                                  high: vals[0]!, low: vals[1]!, hr: vals[2]!,
+                                  height: vals[3]!, gender: vals[4]!,
+                                  age: vals[5]!, weight: vals[6]!,
+                                );
+                              }
+                            },
+                          )
+                      : null,
+                ),
+                _Btn(
+                  'Oxygen',
+                  online
+                      ? () => _showParamDialog(
+                            title: 'Oxygen',
+                            fields: [
+                              _Field('type', _oxType),
+                              _Field('oxy', _oxOxy),
+                            ],
+                            onSend: () {
+                              final t = _parseInt(_oxType, 'type');
+                              final o = _parseDouble(_oxOxy, 'oxy');
+                              if (t != null && o != null) p.sendOxygen(type: t, oxy: o);
+                            },
+                          )
+                      : null,
+                ),
+                _Btn(
+                  'Btemp2',
+                  online
+                      ? () => _showParamDialog(
+                            title: 'Btemp2',
+                            fields: [
+                              _Field('Type', _tmpType),
+                              _Field('Temp', _tmpTemp),
+                            ],
+                            onSend: () {
+                              final t = _parseInt(_tmpType, 'Type');
+                              final temp = _parseDouble(_tmpTemp, 'Temp');
+                              if (t != null && temp != null) p.sendBtemp2(type: t, temp: temp);
+                            },
+                          )
+                      : null,
+                ),
+                _Btn(
+                  'RYIMEI',
+                  online
+                      ? () => _showParamDialog(
+                            title: 'RYIMEI',
+                            fields: [_Field('IMEI', _ryimeiImei)],
+                            onSend: () {
+                              final imei = _ryimeiImei.text.trim();
+                              if (imei.isNotEmpty) p.sendRaw('RYIMEI,$imei');
+                            },
+                          )
+                      : null,
+                ),
+                _Btn(
+                  'UD',
+                  online
+                      ? () => _showParamDialog(
+                            title: 'UD',
+                            fields: [
+                              _Field('lat', _udLat),
+                              _Field('lon', _udLon),
+                              _Field('gpsFix (A/V)', _udFix),
+                              _Field('speed', _udSpeed),
+                              _Field('direction', _udDir),
+                              _Field('altitude', _udAlt),
+                              _Field('satellites', _udSats),
+                              _Field('gsmSignal', _udGsm),
+                              _Field('battery', _udBattery),
+                              _Field('steps', _udSteps),
+                            ],
+                            onSend: () {
+                              final lat = _parseDouble(_udLat, 'lat');
+                              final lon = _parseDouble(_udLon, 'lon');
+                              final speed = _parseDouble(_udSpeed, 'speed') ?? 0;
+                              final dir = _parseDouble(_udDir, 'direction') ?? 0;
+                              final alt = _parseDouble(_udAlt, 'altitude') ?? 0;
+                              final sats = _parseInt(_udSats, 'satellites') ?? 0;
+                              final gsm = _parseInt(_udGsm, 'gsmSignal') ?? 74;
+                              final bat = _parseInt(_udBattery, 'battery') ?? 85;
+                              final steps = _parseInt(_udSteps, 'steps') ?? 0;
+                              final fix = _udFix.text.trim().toUpperCase() == 'A';
+                              if (lat != null && lon != null) {
+                                p.sendUd(
+                                  lat: lat, lon: lon, gpsFix: fix,
+                                  speed: speed, direction: dir, altitude: alt,
+                                  satellites: sats, gsmSignal: gsm,
+                                  battery: bat, steps: steps,
+                                );
+                              }
+                            },
+                          )
+                      : null,
+                ),
+                _Btn('phbx:1', online ? p.sendPhbxOk : null),
+                _Btn('phbx:0', online ? p.sendPhbxFail : null),
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _TabBtn extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TabBtn({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF21262D) : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: selected ? const Color(0xFF58A6FF) : const Color(0xFF30363D),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            color: selected ? Colors.white : Colors.grey,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScenarioBtn extends StatelessWidget {
+  final String label;
+  final String tooltip;
+  final Color backgroundColor;
+  final VoidCallback? onPressed;
+
+  const _ScenarioBtn({
+    required this.label,
+    required this.tooltip,
+    required this.backgroundColor,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return Tooltip(
+      message: tooltip,
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: enabled ? backgroundColor : const Color(0xFF21262D),
+          foregroundColor: enabled ? Colors.white : Colors.grey,
+          elevation: enabled ? 2 : 0,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          minimumSize: const Size(80, 36),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+        child: Text(label),
       ),
     );
   }
@@ -314,26 +598,21 @@ class _ParamDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
-        title,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-      ),
+      title: Text(title, style: const TextStyle(fontFamily: 'monospace')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: fields
               .map(
                 (f) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: TextField(
                     controller: f.controller,
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
                     decoration: InputDecoration(
                       labelText: f.label,
-                      labelStyle: const TextStyle(fontSize: 12),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                       border: const OutlineInputBorder(),
+                      isDense: true,
                     ),
                   ),
                 ),
@@ -431,15 +710,18 @@ class _BatteryMenuItemState extends State<_BatteryMenuItem> {
 class _Btn extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
+  final Color? color;
 
-  const _Btn(this.label, this.onPressed);
+  const _Btn(this.label, this.onPressed, {this.color});
 
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+        backgroundColor: color,
+        foregroundColor: color != null ? Colors.white : null,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         minimumSize: const Size(60, 36),
         textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 11),
       ),
