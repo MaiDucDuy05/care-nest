@@ -5,7 +5,7 @@ export default defineConfig({
   format: ['cjs', 'esm'],
   dts: true,
   sourcemap: true,
-  clean: false,
+  clean: true,
   // Mark prisma client as external — it has its own runtime resolution
   external: ['@prisma/client', '.prisma/client'],
 });

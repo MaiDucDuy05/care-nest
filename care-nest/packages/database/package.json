@@ -32,6 +32,7 @@
     "db:seed": "node --env-file=../../.env dist/seed.js",
     "seed:10k": "tsx --env-file=../../.env scripts/seed-10k-products.ts",
     "seed:10k:clean": "tsx --env-file=../../.env scripts/seed-10k-products.ts --clean",
+    "seed:admin": "node --env-file=../../.env scripts/seed-admin-data.js",
     "clean": "rm -rf dist .turbo coverage"
   },
   "prisma": {

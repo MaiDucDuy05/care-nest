@@ -1,0 +1,5 @@
+comment = 'UUIDv7 generator in pure SQL'
+default_version = '1.0'
+relocatable = true
+requires = 'pgcrypto'
+

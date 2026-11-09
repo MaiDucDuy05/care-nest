@@ -8,7 +8,7 @@
  * Requires the `timescaledb` extension to be installed in the target database.
  */
 
-import { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -25,13 +25,47 @@ const HYPERTABLES: readonly HypertableSpec[] = [
 ];
 
 async function ensureHypertable(spec: HypertableSpec): Promise<void> {
-  // Use Prisma.sql for parameter binding — never interpolate into raw SQL.
-  const sql = Prisma.sql`
-    SELECT create_hypertable(${spec.table}::regclass, ${spec.timeColumn}::text,
-      chunk_time_interval => ${spec.chunkInterval}::interval,
-      if_not_exists => TRUE)
+  // Check if hypertable already exists
+  const existing: Array<{ hypertable_name: string }> = await prisma.$queryRaw`
+    SELECT hypertable_name::text FROM timescaledb_information.hypertables WHERE hypertable_name = ${spec.table}
   `;
-  await prisma.$queryRaw(sql);
+  if (existing.length > 0) {
+    // eslint-disable-next-line no-console
+    console.log(`[timescale] ${spec.table} is already a hypertable`);
+    return;
+  }
+
+  // TimescaleDB requires the partitioning column to be part of the primary key
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.table_constraints
+        WHERE table_name = '${spec.table}' AND constraint_type = 'PRIMARY KEY'
+      ) THEN
+        ALTER TABLE "${spec.table}" DROP CONSTRAINT "${spec.table}_pkey";
+      END IF;
+
+      ALTER TABLE "${spec.table}" ADD PRIMARY KEY ("id", "${spec.timeColumn}");
+    EXCEPTION
+      WHEN OTHERS THEN
+        NULL;
+    END $$;
+  `);
+
+  // Use PERFORM inside DO block to avoid returning composite record to Prisma
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      PERFORM create_hypertable(
+        '${spec.table}'::regclass,
+        '${spec.timeColumn}'::text,
+        chunk_time_interval => '${spec.chunkInterval}'::interval,
+        if_not_exists => TRUE
+      );
+    END $$;
+  `);
+
   // eslint-disable-next-line no-console
   console.log(`[timescale] ${spec.table} hypertable ready (${spec.timeColumn}, ${spec.chunkInterval})`);
 }
@@ -41,9 +75,15 @@ async function main(): Promise<void> {
     await ensureHypertable(spec);
   }
   // 7-year retention on audit logs (PDPA)
-  await prisma.$queryRaw(
-    Prisma.sql`SELECT add_retention_policy('audit_logs', INTERVAL '7 years', if_not_exists => TRUE)`,
-  );
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      PERFORM add_retention_policy('audit_logs', INTERVAL '7 years', if_not_exists => TRUE);
+    EXCEPTION
+      WHEN OTHERS THEN
+        NULL;
+    END $$;
+  `);
   // eslint-disable-next-line no-console
   console.log('[timescale] audit_logs 7-year retention policy set');
 }

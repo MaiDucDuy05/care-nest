@@ -56,8 +56,10 @@ docker compose -f docker-compose.dev.yml --profile full up -d
 
 Kafka broker KRaft cần được khởi tạo trước 25 topics nghiệp vụ để tránh lỗi `This server does not host this topic-partition`:
 ```powershell
-# Trên Windows PowerShell:
-Get-Content infrastructure/init-topics.sh | docker exec -i carenest-kafka bash
+# Trên Windows PowerShell (chọn 1 trong 2 cách):
+.\infrastructure\init-topics.ps1
+# hoặc:
+Get-Content infrastructure/init-topics.sh | docker exec -i carenest-kafka bash -c "tr -d '\r' | bash"
 
 # Hoặc trên Command Prompt (cmd.exe):
 docker exec -i carenest-kafka bash < infrastructure/init-topics.sh
@@ -141,8 +143,11 @@ pnpm --filter @carenest/iot-gateway dev
 
 Từ thư mục gốc dự án:
 ```bash
-# Chạy đồng thời tất cả các service trong thư mục backend/
-pnpm --filter "./backend/*" dev
+# Cần thêm cờ --parallel để chạy đồng loạt tất cả 12 service (nếu không có cờ này, pnpm mặc định giới hạn concurrency = 4 tiến trình)
+pnpm --filter "./backend/*" --parallel dev
+
+# Hoặc dùng Turbo:
+pnpm turbo run dev --filter="./backend/*"
 ```
 
 ---
@@ -216,7 +221,9 @@ Mỗi service HTTP tuân thủ mô hình phân tầng **Clean / Hexagonal Archit
 - **Khắc phục:** Chạy lại script khởi tạo topic:
   ```powershell
   # PowerShell:
-  Get-Content infrastructure/init-topics.sh | docker exec -i carenest-kafka bash
+  .\infrastructure\init-topics.ps1
+  # hoặc:
+  Get-Content infrastructure/init-topics.sh | docker exec -i carenest-kafka bash -c "tr -d '\r' | bash"
   # CMD:
   docker exec -i carenest-kafka bash < infrastructure/init-topics.sh
   # Linux/macOS/Git Bash:

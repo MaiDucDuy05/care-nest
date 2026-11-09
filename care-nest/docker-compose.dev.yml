@@ -1,4 +1,4 @@
-# Local development stack — Postgres+TimescaleDB, Kafka, Redis, MeiliSearch
+﻿# Local development stack â€” Postgres+TimescaleDB, Kafka, Redis, MeiliSearch
 # Usage: `docker compose -f docker-compose.dev.yml up -d`
 
 services:
@@ -14,6 +14,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/pg_uuidv7.control:/usr/local/share/postgresql/extension/pg_uuidv7.control:ro
+      - ./infrastructure/docker/postgres/pg_uuidv7--1.0.sql:/usr/local/share/postgresql/extension/pg_uuidv7--1.0.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U carenest -d carenest"]
       interval: 5s
@@ -328,7 +330,7 @@ services:
         condition: service_started
 
   # ----------------------------------------------------------------
-  # S18 — Observability stack (Prometheus + Grafana)
+  # S18 â€” Observability stack (Prometheus + Grafana)
   # ----------------------------------------------------------------
   prometheus:
     profiles: ["full", "monitoring"]

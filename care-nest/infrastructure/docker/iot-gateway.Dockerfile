@@ -14,10 +14,10 @@ FROM base AS deps
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml* .npmrc ./
 COPY packages ./packages
 COPY backend ./backend
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile
 
-FROM base AS build
-COPY --from=deps /app /app
+FROM deps AS build
 RUN pnpm --filter @carenest/iot-gateway build
 
 FROM node:${NODE_VERSION} AS runtime

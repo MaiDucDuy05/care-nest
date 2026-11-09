@@ -16,6 +16,7 @@ node_modules/
 # Flutter & Dart
 **/doc/api/
 **/.dart_tool/
+**/.flutter-plugins
 **/.flutter-plugins-dependencies
 **/.pub-cache/
 **/.pub/
