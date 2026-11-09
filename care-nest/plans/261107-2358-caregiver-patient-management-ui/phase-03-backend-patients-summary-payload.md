@@ -8,7 +8,7 @@
 - `backend/api-gateway/src/proxy/gateway-routes.ts` (`ALERT_SERVICE_URL` env var pattern to reuse for the internal call)
 
 ## Overview
-- Priority: P1 | Status: pending | Effort: 2.5h
+- Priority: P1 | Status: done | Effort: 2.5h
 - Extend `GET /caregivers/patients` with per-patient snapshot so overview page needs 1 request, not N*3.
 
 ## Key Insights

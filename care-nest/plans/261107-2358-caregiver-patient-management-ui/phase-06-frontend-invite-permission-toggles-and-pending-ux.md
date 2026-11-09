@@ -8,7 +8,7 @@
 - `plans/261015-1500-phase-2-2-frontend-s10-s11-s13/phase-02-s10-web-buyer-pages.md` (pending skeleton/empty polish item — fold in here)
 
 ## Overview
-- Priority: P2 | Status: pending | Effort: 2.5h
+- Priority: P2 | Status: done | Effort: 2.5h
 - Patient side: choose granular permissions on invite; caregiver list shows real PENDING state with working resend + throttle feedback.
 
 ## Key Insights

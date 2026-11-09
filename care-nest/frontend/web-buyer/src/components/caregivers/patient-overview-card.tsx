@@ -68,7 +68,7 @@ export function PatientOverviewCard({ patient }: PatientOverviewCardProps) {
       )}
 
       <Link
-        href={primaryDevice ? `/health/dashboard?deviceId=${primaryDevice.id}` : '/health/dashboard'}
+        href={primaryDevice ? `/health/patients/${primaryDevice.id}` : '/health/patients'}
         className="inline-flex items-center justify-between px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-colors"
       >
         Xem bảng theo dõi chi tiết <ChevronRight size={14} />

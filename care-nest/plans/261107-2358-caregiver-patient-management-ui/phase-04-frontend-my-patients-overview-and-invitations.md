@@ -8,7 +8,7 @@
 - `frontend/web-buyer/messages/{vi,en}.json`
 
 ## Overview
-- Priority: P1 (core of request) | Status: pending | Effort: 5h
+- Priority: P1 (core of request) | Status: done | Effort: 5h
 - New route `/[locale]/health/patients`: pending invitations to accept/decline + grid of all linked patients with status snapshot and drill-down.
 
 ## Key Insights

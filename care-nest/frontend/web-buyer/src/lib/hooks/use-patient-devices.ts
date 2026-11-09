@@ -1,15 +1,16 @@
 'use client';
 
 /**
- * useDashboardDevices — loads the current user's own devices plus any
- * patient devices shared with them via an accepted Caregiver link, merges
- * them into one selectable list, and tracks which one is active.
+ * useDashboardDevices — loads the current user's own devices and tracks
+ * which one is active. Patient-only: caregiver monitoring of other
+ * patients lives entirely in /health/patients/[deviceId], a separate page
+ * with its own data hook (usePatientMonitor) — this hook never merges in
+ * other patients' devices.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from '@/i18n/routing';
 import { devicesService } from '@/services/devices.service';
-import { caregiversService } from '@/services/caregivers.service';
 import { authService } from '@/services/auth.service';
 import { getToken } from '@/lib/api-client';
 import type { SelectableDevice } from '@/components/health/patient-device-switcher';
@@ -45,10 +46,14 @@ export function useDashboardDevices() {
           lat: latest.lat,
           lng: latest.lng,
           inGeofence: latest.inGeofence,
+          isLive: latest.isLive,
         });
+      } else {
+        setInitialVitals(null);
       }
     } catch (e) {
       console.warn('Failed to load vitals for device:', devId, e);
+      setInitialVitals(null);
     }
   }, []);
 
@@ -76,11 +81,7 @@ export function useDashboardDevices() {
       setIsAuthChecking(false);
       setUserId(userRes.user.id);
 
-      const [myDevices, patientGroups] = await Promise.all([
-        devicesService.getMyDevices().catch(() => []),
-        caregiversService.getPatients().catch(() => []),
-      ]);
-
+      const myDevices = await devicesService.getMyDevices().catch(() => []);
       const deviceList: SelectableDevice[] = [];
 
       if (Array.isArray(myDevices)) {
@@ -89,33 +90,15 @@ export function useDashboardDevices() {
           if (devId) {
             deviceList.push({
               id: devId,
-              imei: d.imei || devId,
+              imei: d.deviceId || devId,
               name: d.model || 'Thiết Bị Của Tôi',
               isOwner: true,
               patientId: userRes.user.id,
               patientName: 'Chính tôi',
+              lastSeenAt: d.lastSeenAt ? new Date(d.lastSeenAt).toISOString() : null,
+              status: d.status,
+              isLive: d.isLive,
             });
-          }
-        }
-      }
-
-      if (Array.isArray(patientGroups)) {
-        for (const p of patientGroups) {
-          for (const d of p.devices || []) {
-            const devId = d.deviceId || d.id;
-            if (devId && !deviceList.some((item) => item.id === devId)) {
-              deviceList.push({
-                id: devId,
-                imei: d.imei || devId,
-                name: d.model || 'Thiết Bị Giám Sát',
-                isOwner: false,
-                patientId: p.patientId,
-                patientName: p.fullName || p.email,
-                patientPhone: p.phone,
-                relationship: p.relationship,
-                permissions: p.permissions,
-              });
-            }
           }
         }
       }
@@ -144,7 +127,7 @@ export function useDashboardDevices() {
     } finally {
       setIsRefreshing(false);
     }
-  }, [router, selectedDeviceId, loadVitalsForDevice]);
+  }, [router, selectedDeviceId, loadVitalsForDevice, requestedDeviceId]);
 
   const selectDevice = useCallback(
     async (deviceId: string) => {
@@ -160,6 +143,15 @@ export function useDashboardDevices() {
     loadDevices();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Periodic polling every 10 seconds for the active device's vitals & status
+  useEffect(() => {
+    if (!selectedDeviceId) return;
+    const interval = setInterval(() => {
+      loadVitalsForDevice(selectedDeviceId);
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [selectedDeviceId, loadVitalsForDevice]);
 
   return {
     availableDevices,

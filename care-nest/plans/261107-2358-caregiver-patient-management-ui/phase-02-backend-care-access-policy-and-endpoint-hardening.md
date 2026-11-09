@@ -9,7 +9,7 @@
 - `backend/alert-service/src/realtime/realtime.gateway.ts` (`broadcastToSubject` emits only to `user:{subjectId}`)
 
 ## Overview
-- Priority: P1 (security) | Status: pending | Effort: 5h
+- Priority: P1 (security) | Status: done | Effort: 5h
 - Single reusable policy: "caller is subject, OR accepted caregiver of subject with permission X". Apply to devices, telemetry, alerts, realtime.
 
 ## Key Insights

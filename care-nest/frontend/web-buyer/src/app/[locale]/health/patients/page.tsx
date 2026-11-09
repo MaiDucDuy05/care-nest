@@ -1,13 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Users, Inbox } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Users, Inbox, AlertTriangle, Wifi, HeartHandshake } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InvitationInboxItem } from '@/components/caregivers/invitation-inbox-item';
 import { PatientOverviewCard } from '@/components/caregivers/patient-overview-card';
 import { caregiversService, type PatientWithDevices, type PendingInvitation } from '@/services/caregivers.service';
 
 const REFRESH_INTERVAL_MS = 30 * 1000;
+
+function StatTile({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: number; tone: string }) {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-3">
+      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${tone}`}>{icon}</div>
+      <div>
+        <div className="text-2xl font-extrabold text-slate-900 leading-none">{value}</div>
+        <div className="text-xs text-slate-500 mt-0.5">{label}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function MyPatientsPage() {
   const [patients, setPatients] = useState<PatientWithDevices[]>([]);
@@ -37,6 +49,18 @@ export default function MyPatientsPage() {
     return () => clearInterval(interval);
   }, [load]);
 
+  const stats = useMemo(() => {
+    const totalOpenAlerts = patients.reduce((sum, p) => sum + (p.openAlertCount || 0), 0);
+    const allDevices = patients.flatMap((p) => p.devices);
+    const onlineDevices = allDevices.filter((d) => d.online).length;
+    return {
+      totalPatients: patients.length,
+      totalOpenAlerts,
+      onlineDevices,
+      totalDevices: allDevices.length,
+    };
+  }, [patients]);
+
   const handleAccept = async (id: string) => {
     await caregiversService.accept(id);
     setInvitations((prev) => prev.filter((inv) => inv.id !== id));
@@ -49,15 +73,24 @@ export default function MyPatientsPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: '40px', paddingBottom: '60px', maxWidth: '1000px' }}>
+    <div className="container" style={{ paddingTop: '40px', paddingBottom: '60px', maxWidth: '1100px' }}>
       <div style={{ marginBottom: '28px' }}>
         <h1 style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px' }}>
-          Bệnh Nhân Của Tôi
+          Tổng Quan Người Chăm Sóc
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '15px' }}>
-          Danh sách người thân bạn đang theo dõi với vai trò người chăm sóc.
+          Theo dõi tình trạng tất cả bệnh nhân bạn đang chăm sóc, chỉ trong một màn hình.
         </p>
       </div>
+
+      {!isLoading && !error && patients.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+          <StatTile icon={<HeartHandshake size={18} className="text-indigo-700" />} label="Bệnh nhân đang theo dõi" value={stats.totalPatients} tone="bg-indigo-50" />
+          <StatTile icon={<AlertTriangle size={18} className="text-rose-700" />} label="Cảnh báo đang mở" value={stats.totalOpenAlerts} tone="bg-rose-50" />
+          <StatTile icon={<Wifi size={18} className="text-emerald-700" />} label="Thiết bị trực tuyến" value={stats.onlineDevices} tone="bg-emerald-50" />
+          <StatTile icon={<Inbox size={18} className="text-amber-700" />} label="Lời mời đang chờ" value={invitations.length} tone="bg-amber-50" />
+        </div>
+      )}
 
       {invitations.length > 0 && (
         <div style={{ marginBottom: '28px' }}>
@@ -72,6 +105,7 @@ export default function MyPatientsPage() {
         </div>
       )}
 
+      <h2 className="text-sm font-bold text-slate-700 mb-3">Danh Sách Bệnh Nhân</h2>
       {isLoading ? (
         <div className="card" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
           Đang tải...

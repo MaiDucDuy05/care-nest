@@ -5,7 +5,7 @@ import { Wifi, Battery } from 'lucide-react';
 interface DeviceStatusBarProps {
   imei?: string;
   model?: string;
-  battery?: number;
+  battery?: number | null;
   isConnected?: boolean;
   lastUpdated?: string;
   inGeofence?: string;

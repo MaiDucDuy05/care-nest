@@ -7,7 +7,7 @@
 - `frontend/web-buyer/src/components/health/alerts-list.tsx`
 
 ## Overview
-- Priority: P1 (confirmed bug) | Status: pending | Effort: 4h
+- Priority: P1 (confirmed bug) | Status: done | Effort: 4h
 - Dashboard: read `?patientId&deviceId` deep-link, scope alerts to selected subject, respect permission masks, split oversized page.
 
 ## Key Insights

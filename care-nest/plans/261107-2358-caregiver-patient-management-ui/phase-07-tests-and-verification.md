@@ -5,7 +5,7 @@
 - Existing test patterns: `backend/*/test/*.spec.ts` (e.g. `backend/payment-service/test/vnpay.gateway.spec.ts`), `packages/shared-config/test/`
 
 ## Overview
-- Priority: P1 | Status: pending | Effort: 4h
+- Priority: P1 | Status: done | Effort: 4h
 - Unit + integration tests for access policy and invite flow; manual/e2e verification of UI. Delegate run to `tester`, review to `code-reviewer`.
 
 ## Key Insights

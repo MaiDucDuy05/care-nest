@@ -1,7 +1,7 @@
 ---
 title: "Caregiver patient-management UI"
 description: "Dedicated 'My Patients' screen for caregivers + consent-based invites, permission enforcement and scoped alerts."
-status: pending
+status: in_progress (phases 01-07 done, 08 deferred)
 priority: P1
 effort: 27h
 branch: main
@@ -30,13 +30,13 @@ Caregivers (nguoi cham soc) today only get a device dropdown bolted onto the sha
 ## Phases
 | # | Phase | Effort | Status |
 |---|-------|--------|--------|
-| 01 | [Backend: consent invite flow + resend notification](phase-01-backend-invite-consent-flow-and-resend-notification.md) | 4.5h | pending |
-| 02 | [Backend: shared care-access policy + endpoint hardening](phase-02-backend-care-access-policy-and-endpoint-hardening.md) | 5h | pending |
-| 03 | [Backend: patients summary payload](phase-03-backend-patients-summary-payload.md) | 2.5h | pending |
-| 04 | [Frontend: My Patients overview + invitations inbox](phase-04-frontend-my-patients-overview-and-invitations.md) | 5h | pending |
-| 05 | [Frontend: dashboard patient context + alerts scoping fix](phase-05-frontend-dashboard-patient-context-and-alerts-fix.md) | 4h | pending |
-| 06 | [Frontend: permission toggles + caregiver list pending UX](phase-06-frontend-invite-permission-toggles-and-pending-ux.md) | 2.5h | pending |
-| 07 | [Tests + verification](phase-07-tests-and-verification.md) | 4h | pending |
+| 01 | [Backend: consent invite flow + resend notification](phase-01-backend-invite-consent-flow-and-resend-notification.md) | 4.5h | done |
+| 02 | [Backend: shared care-access policy + endpoint hardening](phase-02-backend-care-access-policy-and-endpoint-hardening.md) | 5h | done |
+| 03 | [Backend: patients summary payload](phase-03-backend-patients-summary-payload.md) | 2.5h | done |
+| 04 | [Frontend: My Patients overview + invitations inbox](phase-04-frontend-my-patients-overview-and-invitations.md) | 5h | done |
+| 05 | [Frontend: dashboard patient context + alerts scoping fix](phase-05-frontend-dashboard-patient-context-and-alerts-fix.md) | 4h | done |
+| 06 | [Frontend: permission toggles + caregiver list pending UX](phase-06-frontend-invite-permission-toggles-and-pending-ux.md) | 2.5h | done |
+| 07 | [Tests + verification](phase-07-tests-and-verification.md) | 4h | done |
 | 08 | [Optional: vitals history chart + caregiver geofence view](phase-08-optional-vitals-history-chart-and-geofence-view.md) | (6h, not counted) | deferred |
 
 ## Dependencies

@@ -8,7 +8,7 @@
 - `packages/shared-config/src/constants.ts` (`KAFKA_TOPICS.NOTIFICATION_REQUESTS = 'notification.requests'`)
 
 ## Overview
-- Priority: P1 | Status: pending | Effort: 4.5h
+- Priority: P1 | Status: done | Effort: 4.5h
 - Remove auto-accept; add real accept/decline by the invited caretaker; make resend actually notify.
 
 ## Key Insights

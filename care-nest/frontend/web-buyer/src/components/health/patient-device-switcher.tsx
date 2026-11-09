@@ -1,29 +1,20 @@
 'use client';
 
-import { CheckCircle, ChevronDown, HeartHandshake, Watch } from 'lucide-react';
+import { ChevronDown, Watch } from 'lucide-react';
 
+/** A device the logged-in patient owns. Patient-only — caregiver monitoring
+ * of other patients' devices lives entirely in /health/patients/[deviceId]. */
 export interface SelectableDevice {
   id: string;
   imei: string;
   name: string;
-  isOwner: boolean;
+  isOwner: true;
   patientId: string;
   patientName?: string;
-  patientPhone?: string;
-  relationship?: string;
-  permissions?: {
-    viewHealth: boolean;
-    receiveAlerts: boolean;
-    manageDevices: boolean;
-  };
+  lastSeenAt?: string | null;
+  status?: string;
+  isLive?: boolean;
 }
-
-const relationshipLabel: Record<string, string> = {
-  DOCTOR: 'Bác sĩ',
-  NURSE: 'Điều dưỡng',
-  FAMILY: 'Gia đình',
-  OTHER: 'Người thân',
-};
 
 interface PatientDeviceSwitcherProps {
   devices: SelectableDevice[];
@@ -38,33 +29,13 @@ export function PatientDeviceSwitcher({ devices, currentDevice, selectedDeviceId
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-4 mb-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="flex items-center gap-3">
-        <div
-          className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-            currentDevice?.isOwner ? 'bg-teal-50 text-teal-600' : 'bg-indigo-50 text-indigo-600'
-          }`}
-        >
-          {currentDevice?.isOwner ? <Watch size={20} /> : <HeartHandshake size={20} />}
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-teal-50 text-teal-600">
+          <Watch size={20} />
         </div>
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              {currentDevice?.isOwner ? 'Thiết bị của bạn' : 'Chế độ Người Chăm Sóc (Caregiver)'}
-            </span>
-            {!currentDevice?.isOwner && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                <CheckCircle size={10} /> Đã ủy quyền
-              </span>
-            )}
-          </div>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Thiết bị của bạn</span>
           <div className="font-bold text-slate-900 text-sm sm:text-base">
-            {currentDevice?.isOwner ? (
-              `Theo dõi sinh hiệu: ${currentDevice?.name || 'Thiết bị cá nhân'}`
-            ) : (
-              <>
-                Đang theo dõi: <span className="text-indigo-600">{currentDevice?.patientName}</span> (
-                {relationshipLabel[currentDevice?.relationship || ''] || 'Người thân'})
-              </>
-            )}
+            Theo dõi sinh hiệu: {currentDevice?.name || 'Thiết bị cá nhân'}
           </div>
         </div>
       </div>
@@ -72,7 +43,7 @@ export function PatientDeviceSwitcher({ devices, currentDevice, selectedDeviceId
       {devices.length > 1 && (
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <label htmlFor="device-selector" className="text-xs font-semibold text-slate-500 whitespace-nowrap">
-            {devices.some((d) => !d.isOwner) ? 'Chọn thiết bị / Người thân:' : 'Chọn thiết bị theo dõi:'}
+            Chọn thiết bị theo dõi:
           </label>
           <div className="relative flex-1 sm:w-72">
             <select
@@ -83,9 +54,7 @@ export function PatientDeviceSwitcher({ devices, currentDevice, selectedDeviceId
             >
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.isOwner
-                    ? `[Thiết bị của tôi] ${d.name}`
-                    : `[${d.patientName}] ${d.name} (${relationshipLabel[d.relationship || ''] || 'Người thân'})`}
+                  {d.name}
                 </option>
               ))}
             </select>

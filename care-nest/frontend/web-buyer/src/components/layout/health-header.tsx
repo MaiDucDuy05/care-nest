@@ -39,18 +39,20 @@ export function HealthHeader() {
     }
   }, []);
 
-  const navItems = [
+  interface HealthNavItem {
+    href: string;
+    label: string;
+    icon: typeof Activity;
+    exact?: boolean;
+    badge?: number | string;
+  }
+
+  const navItems: HealthNavItem[] = [
     {
       href: '/health/dashboard',
       label: 'Tổng Quan Sinh Tồn',
       icon: Activity,
       exact: true,
-    },
-    {
-      href: '/health/patients',
-      label: 'Bệnh Nhân Của Tôi',
-      icon: HeartHandshake,
-      badge: pendingInvitations > 0 ? pendingInvitations : undefined,
     },
     {
       href: '/health/geofence',

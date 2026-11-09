@@ -82,9 +82,12 @@ export const devicesService = {
     return apiClient.devices.getTelemetryHistory(deviceId, params);
   },
 
-  async getGeofences() {
+  async getGeofences(patientId?: string) {
     try {
-      const res = await fetch(`${DEVICE_API}/api/v1/geofences`, {
+      const url = patientId
+        ? `${DEVICE_API}/api/v1/geofences?patientId=${patientId}`
+        : `${DEVICE_API}/api/v1/geofences`;
+      const res = await fetch(url, {
         headers: getAuthHeaders(),
       });
       if (!res.ok) {
