@@ -27,7 +27,8 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const redirectUrl = searchParams?.get('redirect') || searchParams?.get('callbackUrl') || '/health/dashboard';
+  const explicitRedirect = searchParams?.get('redirect') || searchParams?.get('callbackUrl') || '';
+  const redirectUrl = explicitRedirect || '/health/dashboard';
   const isBuyingRedirect = redirectUrl.includes('/shop') || redirectUrl.includes('/cart');
 
   const [email, setEmail] = useState('');
@@ -44,14 +45,18 @@ function LoginContent() {
     setIsLoading(true);
 
     try {
-      await authService.login(loginEmail.trim(), loginPass);
+      const res = await authService.login(loginEmail.trim(), loginPass);
       setSuccessMsg(
         personaName
           ? `Đăng nhập thành công với vai trò ${personaName}! Đang chuyển hướng...`
           : 'Đăng nhập thành công! Đang chuyển hướng...'
       );
+      // CAREGIVER không có dashboard tự theo dõi — mặc định đưa họ vào khu
+      // vực riêng, trừ khi họ đến từ 1 link cụ thể (explicitRedirect).
+      const role = res?.user?.role;
+      const target = !explicitRedirect && role === 'CAREGIVER' ? '/health/patients' : redirectUrl;
       setTimeout(() => {
-        router.push(redirectUrl);
+        router.push(target);
       }, 500);
     } catch (err: unknown) {
       try {

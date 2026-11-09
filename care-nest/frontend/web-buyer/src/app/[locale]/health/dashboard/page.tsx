@@ -48,8 +48,6 @@ export default function DashboardPage() {
     return availableDevices.find((d) => d.id === selectedDeviceId) || availableDevices[0] || null;
   }, [availableDevices, selectedDeviceId]);
 
-  const canViewAlerts = currentDevice ? currentDevice.isOwner || currentDevice.permissions?.receiveAlerts !== false : true;
-
   const loadAlerts = useCallback(async (subjectId?: string) => {
     if (!subjectId) {
       setAlerts([]);
@@ -65,18 +63,17 @@ export default function DashboardPage() {
     }
   }, []);
 
-  // Alerts always follow the currently selected patient — refetched on switch.
   useEffect(() => {
-    if (currentDevice && canViewAlerts) {
-      loadAlerts(currentDevice.patientId);
+    if (userId) {
+      loadAlerts(userId);
     } else {
       setAlerts([]);
     }
-  }, [currentDevice, canViewAlerts, loadAlerts]);
+  }, [userId, loadAlerts]);
 
   const handleRefresh = async () => {
     await reload();
-    if (currentDevice && canViewAlerts) await loadAlerts(currentDevice.patientId);
+    if (userId) await loadAlerts(userId);
   };
 
   const handleAcknowledgeAlert = async (alertId: string) => {
@@ -91,7 +88,7 @@ export default function DashboardPage() {
 
   const token = getToken();
   const effectiveDeviceId = currentDevice?.id || '';
-  const { vitals, isConnected } = useRealtimeVitals({
+  const { vitals, isConnected: isSocketConnected } = useRealtimeVitals({
     deviceId: effectiveDeviceId,
     userId,
     authToken: token || undefined,
@@ -99,13 +96,42 @@ export default function DashboardPage() {
   });
 
   const currentVitals = vitals || initialVitals;
-  const vitalsData = currentVitals ? {
+  const vitalsData = currentVitals && (currentVitals.heartRate != null || currentVitals.spo2 != null) ? {
     heartRate: currentVitals.heartRate,
     bloodPressureSystolic: currentVitals.bloodPressureSystolic,
     bloodPressureDiastolic: currentVitals.bloodPressureDiastolic,
     spo2: currentVitals.spo2,
     temperature: currentVitals.temperature,
   } : null;
+
+  // Real device online status:
+  // 1. If active socket status known (isLive), use it directly for instant connect/disconnect reaction
+  // 2. Otherwise fallback to checking if last packet was within 60 seconds
+  const isDeviceOnline = useMemo(() => {
+    if (!currentDevice) return false;
+    const isLive = (vitals as any)?.isLive ?? initialVitals?.isLive ?? currentDevice.isLive;
+    if (isLive === false) return false;
+    if (isLive === true) return true;
+    const ts = vitals?.timestamp || initialVitals?.timestamp || currentDevice.lastSeenAt;
+    if (!ts) return false;
+    const diffMs = Date.now() - new Date(ts).getTime();
+    return diffMs >= 0 && diffMs < 60 * 1000;
+  }, [currentDevice, vitals, initialVitals?.isLive, initialVitals?.timestamp]);
+
+  const lastUpdatedText = useMemo(() => {
+    const ts = vitals?.timestamp || initialVitals?.timestamp || currentDevice?.lastSeenAt;
+    if (!ts) return 'Chưa có tín hiệu';
+    const diffMs = Date.now() - new Date(ts).getTime();
+    if (diffMs < 0 || diffMs < 60 * 1000) return 'Vừa xong';
+    if (diffMs < 60 * 60 * 1000) return `${Math.floor(diffMs / (60 * 1000))} phút trước`;
+    if (diffMs < 24 * 60 * 60 * 1000) return `${Math.floor(diffMs / (60 * 60 * 1000))} giờ trước`;
+    return new Date(ts).toLocaleDateString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+    });
+  }, [vitals?.timestamp, initialVitals?.timestamp, currentDevice?.lastSeenAt]);
 
   if (isAuthChecking) {
     return (
@@ -161,7 +187,7 @@ export default function DashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 shadow-xs mb-2">
-              <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`}></span>
+              <span className={`w-2 h-2 rounded-full ${isSocketConnected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`}></span>
               {t('realtime')}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -171,9 +197,6 @@ export default function DashboardPage() {
               {currentDevice ? (
                 <>
                   Thiết bị: <strong className="font-semibold text-slate-800">{currentDevice.name}</strong> (IMEI: <span className="font-mono text-slate-600">{currentDevice.imei}</span>)
-                  {!currentDevice.isOwner && (
-                    <> — Người thân: <strong className="text-indigo-600 font-semibold">{currentDevice.patientName}</strong></>
-                  )}
                 </>
               ) : (
                 <>
@@ -232,11 +255,11 @@ export default function DashboardPage() {
 
         <DeviceStatusBar
           imei={currentDevice?.imei ?? '--'}
-          model={currentDevice ? (currentDevice.isOwner ? currentDevice.name : `${currentDevice.name} (${currentDevice.patientName})`) : 'Thiết bị'}
-          battery={vitals?.battery ?? initialVitals?.battery ?? 0}
-          isConnected={isConnected}
-          lastUpdated={t('justNow')}
-          inGeofence={vitals?.inGeofence ?? initialVitals?.inGeofence ?? 'Chưa xác định'}
+          model={currentDevice?.name ?? 'Thiết bị'}
+          battery={currentVitals?.battery ?? null}
+          isConnected={isDeviceOnline}
+          lastUpdated={lastUpdatedText}
+          inGeofence={currentVitals?.inGeofence ?? (isDeviceOnline ? 'Nhà riêng' : 'Chưa xác định')}
         />
 
         <VitalsGrid vitals={vitalsData} />
@@ -254,13 +277,7 @@ export default function DashboardPage() {
                 {t('alerts.today')}
               </span>
             </div>
-            {canViewAlerts ? (
-              <AlertsList alerts={alerts} onAcknowledge={handleAcknowledgeAlert} />
-            ) : (
-              <p className="text-sm text-slate-400 text-center py-6">
-                Bạn không có quyền xem cảnh báo của bệnh nhân này.
-              </p>
-            )}
+            <AlertsList alerts={alerts} onAcknowledge={handleAcknowledgeAlert} />
           </div>
 
           <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 hover:shadow-md transition-shadow">
@@ -283,7 +300,7 @@ export default function DashboardPage() {
               deviceName={currentDevice?.name ?? 'Thiết Bị CareNest'}
               locationName={vitals?.inGeofence || 'Nhà riêng'}
               inGeofence={vitals?.inGeofence ?? initialVitals?.inGeofence ?? 'Vùng an toàn (Nhà)'}
-              isConnected={isConnected}
+              isConnected={isDeviceOnline}
               height="280px"
             />
           </div>

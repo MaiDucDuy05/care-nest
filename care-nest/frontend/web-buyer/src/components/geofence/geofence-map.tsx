@@ -5,7 +5,7 @@
  * Dynamic imported (client-only) to avoid SSR issues with Leaflet.
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Maximize2, Minimize2, Compass, Layers } from 'lucide-react';
+import { Maximize2, Minimize2, Compass, Layers, Navigation } from 'lucide-react';
 import type { Geofence } from '@/lib/types';
 
 interface GeofenceMapProps {
@@ -14,10 +14,27 @@ interface GeofenceMapProps {
   zoom?: number;
   selectedId?: string | null;
   pendingLocation?: { lat: number; lng: number } | null;
+  devicePosition?: {
+    lat: number;
+    lng: number;
+    name?: string;
+    inGeofence?: string;
+  } | null;
   onZoneClick?: (id: string) => void;
   onMapClick?: (lat: number, lng: number) => void;
   editable?: boolean;
   height?: string | number;
+}
+
+function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
 }
 
 export function GeofenceMap({
@@ -26,6 +43,7 @@ export function GeofenceMap({
   zoom = 14,
   selectedId,
   pendingLocation,
+  devicePosition,
   onZoneClick,
   onMapClick,
   editable = false,
@@ -39,10 +57,13 @@ export function GeofenceMap({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pendingLayerRef = useRef<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const deviceLayerRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const leafletModuleRef = useRef<any>(null);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const initialFitDone = useRef(false);
+  const lastSelectedIdRef = useRef<string | null | undefined>(undefined);
 
   const onMapClickRef = useRef(onMapClick);
   onMapClickRef.current = onMapClick;
@@ -57,16 +78,28 @@ export function GeofenceMap({
   const fitAllZones = useCallback(() => {
     const L = leafletModuleRef.current;
     const map = mapInstanceRef.current;
-    if (!L || !map || !Array.isArray(geofences) || geofences.length === 0) return;
+    if (!L || !map) return;
 
     const coords: [number, number][] = [];
-    geofences.forEach((gf) => {
-      const lat = gf.circle?.center?.lat ?? (gf as any).centerLat;
-      const lng = gf.circle?.center?.lng ?? (gf as any).centerLon;
-      if (lat != null && lng != null && !isNaN(Number(lat)) && !isNaN(Number(lng))) {
-        coords.push([Number(lat), Number(lng)]);
-      }
-    });
+    if (Array.isArray(geofences)) {
+      geofences.forEach((gf) => {
+        const lat = gf.circle?.center?.lat ?? (gf as any).centerLat;
+        const lng = gf.circle?.center?.lng ?? (gf as any).centerLon;
+        if (lat != null && lng != null && !isNaN(Number(lat)) && !isNaN(Number(lng))) {
+          coords.push([Number(lat), Number(lng)]);
+        }
+      });
+    }
+
+    if (
+      devicePosition &&
+      typeof devicePosition.lat === 'number' &&
+      typeof devicePosition.lng === 'number' &&
+      !isNaN(devicePosition.lat) &&
+      !isNaN(devicePosition.lng)
+    ) {
+      coords.push([devicePosition.lat, devicePosition.lng]);
+    }
 
     if (coords.length === 1) {
       map.setView(coords[0], 15, { animate: true });
@@ -74,7 +107,19 @@ export function GeofenceMap({
       const bounds = L.latLngBounds(coords);
       map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15, animate: true });
     }
-  }, [geofences]);
+  }, [geofences, devicePosition]);
+
+  const flyToDevice = useCallback(() => {
+    const map = mapInstanceRef.current;
+    if (
+      !map ||
+      !devicePosition ||
+      typeof devicePosition.lat !== 'number' ||
+      typeof devicePosition.lng !== 'number'
+    )
+      return;
+    map.flyTo([devicePosition.lat, devicePosition.lng], 16, { duration: 1.0 });
+  }, [devicePosition]);
 
   // Toggle fullscreen
   const toggleFullscreen = () => {
@@ -152,6 +197,10 @@ export function GeofenceMap({
       const pendingLayer = L.layerGroup().addTo(map);
       pendingLayerRef.current = pendingLayer;
 
+      // Dedicated layer for real-time device GPS position
+      const deviceLayer = L.layerGroup().addTo(map);
+      deviceLayerRef.current = deviceLayer;
+
       map.on('click', (e: { latlng: { lat: number; lng: number } }) => {
         if (editableRef.current && onMapClickRef.current) {
           onMapClickRef.current(e.latlng.lat, e.latlng.lng);
@@ -188,6 +237,7 @@ export function GeofenceMap({
       }
       layersGroupRef.current = null;
       pendingLayerRef.current = null;
+      deviceLayerRef.current = null;
       if (mapRef.current) {
         const container = mapRef.current as HTMLDivElement & { _leaflet_id?: number | null };
         if (container && container._leaflet_id) {
@@ -214,20 +264,32 @@ export function GeofenceMap({
     }
   }, [geofences, selectedId, fitAllZones]);
 
-  // Smooth fly-to when selectedId changes
+  // Smooth fly-to when selectedId changes (only on user interaction, don't override overview on initial mount)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !selectedId || !Array.isArray(geofences)) return;
 
-    const targetGf = geofences.find((g) => g.id === selectedId);
-    if (!targetGf) return;
-
-    const lat = targetGf.circle?.center?.lat ?? (targetGf as any).centerLat;
-    const lng = targetGf.circle?.center?.lng ?? (targetGf as any).centerLon;
-    if (lat != null && lng != null && !isNaN(Number(lat)) && !isNaN(Number(lng))) {
-      map.flyTo([Number(lat), Number(lng)], 16, { duration: 1.0 });
+    if (lastSelectedIdRef.current === undefined) {
+      lastSelectedIdRef.current = selectedId;
+      // On initial load, preserve overview of all zones + device position
+      if (devicePosition) {
+        fitAllZones();
+        return;
+      }
     }
-  }, [selectedId, geofences]);
+
+    if (lastSelectedIdRef.current !== selectedId) {
+      lastSelectedIdRef.current = selectedId;
+      const targetGf = geofences.find((g) => g.id === selectedId);
+      if (!targetGf) return;
+
+      const lat = targetGf.circle?.center?.lat ?? (targetGf as any).centerLat;
+      const lng = targetGf.circle?.center?.lng ?? (targetGf as any).centerLon;
+      if (lat != null && lng != null && !isNaN(Number(lat)) && !isNaN(Number(lng))) {
+        map.flyTo([Number(lat), Number(lng)], 16, { duration: 1.0 });
+      }
+    }
+  }, [selectedId, geofences, devicePosition, fitAllZones]);
 
   // Update pending location marker when user clicks to add a new zone
   useEffect(() => {
@@ -276,6 +338,135 @@ export function GeofenceMap({
     }
   }, [pendingLocation]);
 
+  // Update real-time device location marker & distance line
+  useEffect(() => {
+    const L = leafletModuleRef.current;
+    const deviceLayer = deviceLayerRef.current;
+    const map = mapInstanceRef.current;
+    if (!L || !deviceLayer || !map) return;
+
+    deviceLayer.clearLayers();
+
+    if (
+      devicePosition &&
+      typeof devicePosition.lat === 'number' &&
+      typeof devicePosition.lng === 'number' &&
+      !isNaN(devicePosition.lat) &&
+      !isNaN(devicePosition.lng)
+    ) {
+      const { lat, lng, name, inGeofence } = devicePosition;
+      const isSafe = inGeofence && !inGeofence.toLowerCase().includes('ngoài');
+      const pinColor = isSafe ? '#0d9488' : '#e11d48';
+
+      // Find nearest geofence
+      let nearestGf: any = null;
+      let minDistance = Infinity;
+
+      if (Array.isArray(geofences) && geofences.length > 0) {
+        geofences.forEach((gf) => {
+          const cLat = gf.circle?.center?.lat ?? (gf as any).centerLat;
+          const cLng = gf.circle?.center?.lng ?? (gf as any).centerLon;
+          if (cLat != null && cLng != null && !isNaN(Number(cLat)) && !isNaN(Number(cLng))) {
+            const dist = getDistanceMeters(lat, lng, Number(cLat), Number(cLng));
+            if (dist < minDistance) {
+              minDistance = dist;
+              nearestGf = { ...gf, centerLat: Number(cLat), centerLon: Number(cLng), distanceMeters: dist };
+            }
+          }
+        });
+      }
+
+      const pulseIcon = L.divIcon({
+        className: 'custom-device-gps-pin',
+        html: `
+          <div style="position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;">
+            <div style="position: absolute; width: 44px; height: 44px; border-radius: 9999px; background-color: ${pinColor}; opacity: 0.35; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
+            <div style="position: relative; width: 34px; height: 34px; border-radius: 9999px; background: ${pinColor}; border: 3px solid #ffffff; box-shadow: 0 4px 14px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; color: white;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </div>
+          </div>
+        `,
+        iconSize: [44, 44],
+        iconAnchor: [22, 22],
+        popupAnchor: [0, -22],
+      });
+
+      const marker = L.marker([lat, lng], { icon: pulseIcon, zIndexOffset: 1000 }).addTo(deviceLayer);
+
+      const statusText = isSafe ? 'Trong vùng an toàn' : 'Ngoài vùng an toàn';
+      const distInfo =
+        nearestGf && !isSafe
+          ? `<div style="margin-top: 6px; font-size: 12px; color: #e11d48; font-weight: 600;">⚠️ Cách ${nearestGf.name}: ~${(minDistance / 1000).toFixed(1)} km</div>`
+          : '';
+
+      marker.bindTooltip(
+        `<div style="font-weight: 700; font-size: 11px; color: ${isSafe ? '#166534' : '#991b1b'}; display: flex; align-items: center; gap: 4px;">
+          <span>⌚ ${name || 'Đồng hồ'}: ${statusText}</span>
+        </div>`,
+        { permanent: true, direction: 'top', offset: [0, -22], className: 'device-pin-tooltip' }
+      );
+
+      marker.bindPopup(`
+        <div style="font-family: inherit; min-width: 200px; padding: 4px;">
+          <div style="font-weight: 700; font-size: 15px; color: #0f172a; margin-bottom: 4px;">
+            ⌚ ${name || 'Thiết Bị Người Thân'}
+          </div>
+          <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">
+            Tọa độ: <strong>${lat.toFixed(5)}, ${lng.toFixed(5)}</strong>
+          </div>
+          <div style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: ${isSafe ? '#dcfce7' : '#ffe4e6'}; color: ${isSafe ? '#15803d' : '#be123c'};">
+            ● ${inGeofence || statusText}
+          </div>
+          ${distInfo}
+        </div>
+      `);
+
+      // If device is outside, draw connecting dashed line to nearest safe zone
+      if (!isSafe && nearestGf) {
+        const polyline = L.polyline(
+          [
+            [lat, lng],
+            [nearestGf.centerLat, nearestGf.centerLon],
+          ],
+          {
+            color: '#e11d48',
+            weight: 2.5,
+            dashArray: '6, 8',
+            opacity: 0.85,
+          }
+        ).addTo(deviceLayer);
+
+        polyline.bindTooltip(`Khoảng cách đến ${nearestGf.name}: ~${(minDistance / 1000).toFixed(1)} km`, {
+          permanent: true,
+          direction: 'center',
+          className: 'distance-line-tooltip',
+        });
+      }
+
+      // Automatically adjust bounds to show BOTH geofences AND devicePosition
+      const allCoords: [number, number][] = [];
+      if (Array.isArray(geofences)) {
+        geofences.forEach((gf) => {
+          const cLat = gf.circle?.center?.lat ?? (gf as any).centerLat;
+          const cLng = gf.circle?.center?.lng ?? (gf as any).centerLon;
+          if (cLat != null && cLng != null && !isNaN(Number(cLat)) && !isNaN(Number(cLng))) {
+            allCoords.push([Number(cLat), Number(cLng)]);
+          }
+        });
+      }
+      allCoords.push([lat, lng]);
+
+      if (allCoords.length > 1) {
+        map.fitBounds(L.latLngBounds(allCoords), { padding: [70, 70], maxZoom: 15, animate: true });
+      } else {
+        map.setView([lat, lng], 15);
+      }
+    }
+  }, [devicePosition, geofences]);
+
   return (
     <>
       {/* Fullscreen Backdrop when open */}
@@ -307,13 +498,27 @@ export function GeofenceMap({
               <button
                 type="button"
                 onClick={fitAllZones}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/95 backdrop-blur-md text-slate-700 hover:text-teal-700 hover:bg-teal-50 shadow-md border border-slate-200/80 transition-colors cursor-pointer"
-                title="Gom và hiển thị tất cả các vùng"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/95 backdrop-blur-md text-slate-700 hover:text-teal-700 hover:bg-teal-50 shadow-md border border-slate-200/80 transition-colors cursor-pointer"
+                title="Xem toàn cảnh bao gồm vị trí thiết bị và các vùng an toàn"
               >
                 <Compass size={14} className="text-teal-600" />
-                <span>Xem tất cả vùng</span>
+                <span>Xem toàn cảnh</span>
               </button>
             )}
+
+            {devicePosition &&
+              typeof devicePosition.lat === 'number' &&
+              typeof devicePosition.lng === 'number' && (
+                <button
+                  type="button"
+                  onClick={flyToDevice}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/95 backdrop-blur-md text-rose-700 hover:bg-rose-50 shadow-md border border-rose-200/80 transition-colors cursor-pointer"
+                  title="Phóng to tới vị trí thiết bị trên bản đồ"
+                >
+                  <Navigation size={14} className="text-rose-600" />
+                  <span>Vị trí của tôi</span>
+                </button>
+              )}
           </div>
 
           {/* Right Button: Toggle Fullscreen / Expand */}

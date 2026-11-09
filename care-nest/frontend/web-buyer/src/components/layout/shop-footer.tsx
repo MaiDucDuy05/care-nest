@@ -197,7 +197,7 @@ export function ShopFooter() {
             <div className="font-semibold text-white">Thanh toán an toàn:</div>
             <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1">
               <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">VNPAY</span>
-              <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">MOMO</span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">VIETQR</span>
               <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">VISA</span>
               <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">COD</span>
             </div>

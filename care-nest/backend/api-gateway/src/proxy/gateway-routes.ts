@@ -16,6 +16,7 @@ export const GATEWAY_ROUTES: RouteMapping[] = [
   { prefix: `${API_PREFIX}/users`, targetEnvKey: 'AUTH_SERVICE_URL', defaultUrl: 'http://localhost:3001', serviceName: 'auth-service' },
 
   // Catalog Service (Port 3002)
+  { prefix: `${API_PREFIX}/search`, targetEnvKey: 'CATALOG_SERVICE_URL', defaultUrl: 'http://localhost:3002', serviceName: 'catalog-service' },
   { prefix: `${API_PREFIX}/products`, targetEnvKey: 'CATALOG_SERVICE_URL', defaultUrl: 'http://localhost:3002', serviceName: 'catalog-service' },
   { prefix: `${API_PREFIX}/categories`, targetEnvKey: 'CATALOG_SERVICE_URL', defaultUrl: 'http://localhost:3002', serviceName: 'catalog-service' },
   { prefix: `${API_PREFIX}/kyc`, targetEnvKey: 'CATALOG_SERVICE_URL', defaultUrl: 'http://localhost:3002', serviceName: 'catalog-service' },
@@ -30,6 +31,8 @@ export const GATEWAY_ROUTES: RouteMapping[] = [
   { prefix: `${API_PREFIX}/devices`, targetEnvKey: 'DEVICE_SERVICE_URL', defaultUrl: 'http://localhost:3003', serviceName: 'device-service' },
   { prefix: `${API_PREFIX}/geofences`, targetEnvKey: 'DEVICE_SERVICE_URL', defaultUrl: 'http://localhost:3003', serviceName: 'device-service' },
   { prefix: `${API_PREFIX}/caregivers`, targetEnvKey: 'DEVICE_SERVICE_URL', defaultUrl: 'http://localhost:3003', serviceName: 'device-service' },
+  { prefix: `${API_PREFIX}/activation`, targetEnvKey: 'DEVICE_SERVICE_URL', defaultUrl: 'http://localhost:3003', serviceName: 'device-service' },
+  { prefix: `${API_PREFIX}/assignments`, targetEnvKey: 'DEVICE_SERVICE_URL', defaultUrl: 'http://localhost:3003', serviceName: 'device-service' },
 
   // Order Service (Port 3004)
   { prefix: `${API_PREFIX}/orders`, targetEnvKey: 'ORDER_SERVICE_URL', defaultUrl: 'http://localhost:3004', serviceName: 'order-service' },
@@ -38,6 +41,7 @@ export const GATEWAY_ROUTES: RouteMapping[] = [
   { prefix: `${API_PREFIX}/analytics`, targetEnvKey: 'ORDER_SERVICE_URL', defaultUrl: 'http://localhost:3004', serviceName: 'order-service' },
 
   // Payment Service (Port 3005)
+  { prefix: `${API_PREFIX}/seller/payouts`, targetEnvKey: 'PAYMENT_SERVICE_URL', defaultUrl: 'http://localhost:3005', serviceName: 'payment-service' },
   { prefix: `${API_PREFIX}/payments`, targetEnvKey: 'PAYMENT_SERVICE_URL', defaultUrl: 'http://localhost:3005', serviceName: 'payment-service' },
   { prefix: `${API_PREFIX}/payouts`, targetEnvKey: 'PAYMENT_SERVICE_URL', defaultUrl: 'http://localhost:3005', serviceName: 'payment-service' },
   { prefix: `${API_PREFIX}/webhooks`, targetEnvKey: 'PAYMENT_SERVICE_URL', defaultUrl: 'http://localhost:3005', serviceName: 'payment-service' },
@@ -46,6 +50,7 @@ export const GATEWAY_ROUTES: RouteMapping[] = [
   { prefix: `${API_PREFIX}/notifications`, targetEnvKey: 'NOTIFICATION_SERVICE_URL', defaultUrl: 'http://localhost:3006', serviceName: 'notification-service' },
   { prefix: `${API_PREFIX}/preferences`, targetEnvKey: 'NOTIFICATION_SERVICE_URL', defaultUrl: 'http://localhost:3006', serviceName: 'notification-service' },
   { prefix: `${API_PREFIX}/push-subscriptions`, targetEnvKey: 'NOTIFICATION_SERVICE_URL', defaultUrl: 'http://localhost:3006', serviceName: 'notification-service' },
+  { prefix: `${API_PREFIX}/push`, targetEnvKey: 'NOTIFICATION_SERVICE_URL', defaultUrl: 'http://localhost:3006', serviceName: 'notification-service' },
 
   // Alert Service (Port 3007)
   { prefix: `${API_PREFIX}/alerts`, targetEnvKey: 'ALERT_SERVICE_URL', defaultUrl: 'http://localhost:3007', serviceName: 'alert-service' },

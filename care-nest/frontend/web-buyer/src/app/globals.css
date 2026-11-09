@@ -83,7 +83,7 @@ button {
 
 /* Layout Utilities */
 .container {
-  max-width: 1200px;
+  max-width: full;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -213,4 +213,40 @@ button {
   background-color: var(--success);
   display: inline-block;
   animation: pulseGlow 2s infinite ease-in-out;
+}
+
+/* Leaflet DivIcon reset & custom tooltips */
+.leaflet-div-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+.device-pin-tooltip {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(226, 232, 240, 0.95) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
+  border-radius: 8px !important;
+  font-family: var(--font-sans) !important;
+  padding: 3px 8px !important;
+  white-space: nowrap !important;
+}
+
+.device-pin-tooltip::before {
+  border-top-color: rgba(255, 255, 255, 0.96) !important;
+}
+
+.distance-line-tooltip {
+  background: rgba(15, 23, 42, 0.88) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  padding: 3px 12px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  white-space: nowrap !important;
+}
+
+.distance-line-tooltip::before {
+  display: none !important;
 }
