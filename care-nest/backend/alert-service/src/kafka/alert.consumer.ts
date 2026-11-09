@@ -63,10 +63,18 @@ export class AlertKafkaConsumer implements OnModuleInit, OnModuleDestroy {
         if (typeof v.battery === 'number') {
           await this.alertsService.handleLowBattery({ deviceId: v.deviceId, subjectId: v.userId, occurredAt: new Date(v.receivedAt || Date.now()), battery: v.battery });
         }
+      } else if (topic === KAFKA_TOPICS.IOT_LOCATION_RECEIVED) {
+        const v = value;
+        if (typeof v.lat === 'number' && typeof v.lon === 'number') {
+          await this.alertsService.handleLocationReceived({
+            deviceId: v.deviceId,
+            userId: v.userId,
+            lat: v.lat,
+            lon: v.lon,
+            occurredAt: new Date(v.timestamp || Date.now()),
+          });
+        }
       }
-      // IOT_LOCATION_RECEIVED is handled by the geofence path inside alertsService
-      // when geofences are registered. Phase 1 keeps it simple — we only
-      // emit when explicitly triggered by a separate geofence event.
     } catch (err: any) {
       this.logger.warn({ err: err.message, topic }, 'Alert consumer handler failed');
     }

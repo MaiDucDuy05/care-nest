@@ -54,15 +54,25 @@ export async function assertCareAccess(
 
 /**
  * Resolves the owning user (subject) of a device via its active
- * DeviceAssignment. Returns null if the device has no active assignment.
+ * DeviceAssignment. Supports both device UUID (Device.id) and IMEI (Device.deviceId).
+ * Returns null if the device is not found or has no active assignment.
  */
-export async function resolveDeviceSubject(prisma: PrismaClient, deviceId: string): Promise<string | null> {
-  const assignment = await prisma.deviceAssignment.findFirst({
-    where: { deviceId, unassignedAt: null },
-    select: { userId: true },
-    orderBy: { assignedAt: 'desc' },
+export async function resolveDeviceSubject(prisma: PrismaClient, idOrImei: string): Promise<string | null> {
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrImei);
+  const device = await prisma.device.findFirst({
+    where: isUuid ? { OR: [{ id: idOrImei }, { deviceId: idOrImei }] } : { deviceId: idOrImei },
+    select: {
+      id: true,
+      assignments: {
+        where: { unassignedAt: null },
+        select: { userId: true },
+        orderBy: { assignedAt: 'desc' },
+        take: 1,
+      },
+    },
   });
-  return assignment?.userId ?? null;
+  if (!device) return null;
+  return device.assignments[0]?.userId ?? null;
 }
 
 /**

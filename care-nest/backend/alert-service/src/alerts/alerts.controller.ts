@@ -1,16 +1,32 @@
 import { Controller, Get, Post, Param, Query, Body, BadRequestException, UseGuards } from '@nestjs/common';
-import { Roles, RolesGuard } from '@carenest/nestjs-common';
+import { Roles, RolesGuard, Public } from '@carenest/nestjs-common';
 import { AlertsService } from './alerts.service.js';
 import { UpdateAlertStatusSchema } from './dto/alert.dto.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 
 @Controller('alerts')
-@UseGuards(JwtAuthGuard)
 export class AlertsController {
   constructor(private readonly alertsService: AlertsService) {}
 
+  @Post('internal/location')
+  async handleLocationInternal(
+    @Body() body: { deviceId: string; userId?: string; lat: number; lon: number; occurredAt?: string },
+  ) {
+    if (!body?.deviceId || body.lat == null || body.lon == null) {
+      throw new BadRequestException('deviceId, lat, and lon are required');
+    }
+    return this.alertsService.handleLocationReceived({
+      deviceId: body.deviceId,
+      userId: body.userId,
+      lat: Number(body.lat),
+      lon: Number(body.lon),
+      occurredAt: body.occurredAt ? new Date(body.occurredAt) : new Date(),
+    });
+  }
+
   @Get()
+  @UseGuards(JwtAuthGuard)
   async list(
     @CurrentUser() user: { id: string; role?: string },
     @Query('subjectId') subjectId?: string,
@@ -32,6 +48,7 @@ export class AlertsController {
   }
 
   @Get('counts')
+  @UseGuards(JwtAuthGuard)
   async counts(
     @CurrentUser() user: { id: string },
     @Query('subjectIds') subjectIds?: string,
@@ -45,7 +62,7 @@ export class AlertsController {
   }
 
   @Get('admin')
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   async listAdmin(@Query() query: any): Promise<any> {
     const page = parseInt(query.page, 10) || 1;
@@ -53,12 +70,32 @@ export class AlertsController {
     return this.alertsService.listAdmin(page, limit, query);
   }
 
+  @Get('admin/:id')
+  @UseGuards(JwtAuthGuard)
+  async getAdminOne(@Param('id') id: string): Promise<any> {
+    return this.alertsService.getAdminById(id);
+  }
+
+  @Post('admin/:id/ack')
+  @UseGuards(JwtAuthGuard)
+  async adminAck(@Param('id') id: string): Promise<any> {
+    return this.alertsService.updateStatusAdmin(id, 'ACKNOWLEDGED');
+  }
+
+  @Post('admin/:id/resolve')
+  @UseGuards(JwtAuthGuard)
+  async adminResolve(@Param('id') id: string): Promise<any> {
+    return this.alertsService.updateStatusAdmin(id, 'RESOLVED');
+  }
+
   @Get(':id')
+  @UseGuards(JwtAuthGuard)
   async getOne(@CurrentUser() user: { id: string }, @Param('id') id: string): Promise<any> {
     return this.alertsService.getByIdChecked(user.id, id);
   }
 
   @Post(':id/status')
+  @UseGuards(JwtAuthGuard)
   async updateStatus(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,

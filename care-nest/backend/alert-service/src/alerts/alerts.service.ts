@@ -69,7 +69,7 @@ export class AlertsService {
       payload: { lat: payload.lat, lon: payload.lon },
     });
 
-    try { this.realtime.broadcastToSubject(payload.subjectId, 'alert', alert); } catch { /* swallow */ }
+    try { this.realtime.broadcastToSubject(alert.subjectId, 'alert', alert); } catch { /* swallow */ }
     try {
       await this.eventPublisher.publishAlertTriggered({
         alertId: alert.id, subjectId: alert.subjectId, deviceId: alert.deviceId,
@@ -88,7 +88,7 @@ export class AlertsService {
       occurredAt: payload.occurredAt,
       payload: { lat: payload.lat, lon: payload.lon },
     });
-    try { this.realtime.broadcastToSubject(payload.subjectId, 'alert', alert); } catch { /* swallow */ }
+    try { this.realtime.broadcastToSubject(alert.subjectId, 'alert', alert); } catch { /* swallow */ }
     try {
       await this.eventPublisher.publishAlertTriggered({
         alertId: alert.id, subjectId: alert.subjectId, deviceId: alert.deviceId,
@@ -110,7 +110,7 @@ export class AlertsService {
       occurredAt: payload.occurredAt,
       payload: { currentLat: payload.currentLat, currentLon: payload.currentLon, centerLat: payload.centerLat, centerLon: payload.centerLon, radiusMeters: payload.radiusMeters },
     });
-    try { this.realtime.broadcastToSubject(payload.subjectId, 'alert', alert); } catch { /* swallow */ }
+    try { this.realtime.broadcastToSubject(alert.subjectId, 'alert', alert); } catch { /* swallow */ }
     try {
       await this.eventPublisher.publishAlertTriggered({
         alertId: alert.id, subjectId: alert.subjectId, deviceId: alert.deviceId,
@@ -118,6 +118,84 @@ export class AlertsService {
       });
     } catch { /* swallow */ }
     return alert;
+  }
+
+  async handleLocationReceived(payload: {
+    deviceId: string;
+    userId?: string;
+    lat: number;
+    lon: number;
+    occurredAt: Date;
+  }): Promise<any> {
+    const ownerInfo = await this.alertsRepository.findDeviceOwner(payload.deviceId);
+    const deviceUuid = ownerInfo?.deviceUuid ?? payload.deviceId;
+    const userId = payload.userId || ownerInfo?.userId;
+
+    if (!userId) {
+      this.logger.debug(`No user assigned to device ${payload.deviceId}, skipping geofence evaluation`);
+      return null;
+    }
+
+    const geofences = await this.alertsRepository.findActiveGeofencesForUser(userId);
+    if (!geofences || geofences.length === 0) {
+      return null;
+    }
+
+    let isInsideAny = false;
+    for (const gf of geofences) {
+      const cLat = Number(gf.centerLat);
+      const cLon = Number(gf.centerLon);
+      const radius = Number(gf.radiusMeters);
+      if (!isOutsideGeofence({ lat: payload.lat, lon: payload.lon }, { lat: cLat, lon: cLon }, radius)) {
+        isInsideAny = true;
+        break;
+      }
+    }
+
+    if (!isInsideAny) {
+      const recent = await this.alertsRepository.findRecentOpenAlert(deviceUuid, AlertType.GEOFENCE_EXIT, 5 * 60 * 1000);
+      if (recent) {
+        return recent;
+      }
+
+      this.logger.warn(`Device ${payload.deviceId} (${deviceUuid}) is OUTSIDE all safe zones! [${payload.lat}, ${payload.lon}]`);
+
+      const alert = await this.alertsRepository.create({
+        deviceId: payload.deviceId,
+        subjectId: userId,
+        type: AlertType.GEOFENCE_EXIT,
+        severity: AlertSeverity.MEDIUM,
+        occurredAt: payload.occurredAt,
+        payload: {
+          currentLat: payload.lat,
+          currentLon: payload.lon,
+          reason: 'Ra khỏi vùng an toàn',
+        },
+      });
+
+      try {
+        this.realtime.broadcastToSubject(alert.subjectId, 'alert', alert);
+      } catch { /* swallow */ }
+
+      try {
+        await this.eventPublisher.publishAlertTriggered({
+          alertId: alert.id,
+          subjectId: alert.subjectId,
+          deviceId: alert.deviceId,
+          type: alert.type,
+          severity: alert.severity,
+          payload: {
+            currentLat: payload.lat,
+            currentLon: payload.lon,
+            reason: 'Ra khỏi vùng an toàn',
+          },
+        });
+      } catch { /* swallow */ }
+
+      return alert;
+    }
+
+    return null;
   }
 
   async handleLowBattery(payload: { deviceId: string; subjectId: string; occurredAt: Date; battery: number }): Promise<any> {
@@ -130,7 +208,7 @@ export class AlertsService {
       occurredAt: payload.occurredAt,
       payload: { battery: payload.battery },
     });
-    try { this.realtime.broadcastToSubject(payload.subjectId, 'alert', alert); } catch { /* swallow */ }
+    try { this.realtime.broadcastToSubject(alert.subjectId, 'alert', alert); } catch { /* swallow */ }
     return alert;
   }
 
@@ -138,8 +216,8 @@ export class AlertsService {
     return this.alertsRepository.listOpen(page, pageSize);
   }
 
-  async listAdmin(page = 1, limit = 50, _filters: any = {}): Promise<any> {
-    const res = await this.alertsRepository.listOpen(page, limit);
+  async listAdmin(page = 1, limit = 50, filters: any = {}): Promise<any> {
+    const res = await this.alertsRepository.listAdmin(page, limit, filters);
     const data = (res.items || []).map((a: any) => ({
       id: a.id,
       severity: a.severity,
@@ -149,9 +227,12 @@ export class AlertsService {
       deviceId: a.deviceId,
       userId: a.subjectId,
       userName: `Bệnh nhân (${a.subjectId ? a.subjectId.slice(0, 8) : 'IoT'})`,
+      status: a.status === 'OPEN' ? 'PENDING' : a.status,
       acknowledged: a.status === 'ACKNOWLEDGED' || a.status === 'RESOLVED',
       resolved: a.status === 'RESOLVED',
       createdAt: a.receivedAt ? new Date(a.receivedAt).toISOString() : new Date().toISOString(),
+      acknowledgedAt: a.acknowledgedAt ? new Date(a.acknowledgedAt).toISOString() : undefined,
+      resolvedAt: a.resolvedAt ? new Date(a.resolvedAt).toISOString() : undefined,
     }));
     return {
       data,
@@ -160,6 +241,36 @@ export class AlertsService {
       limit,
       totalPages: Math.ceil((res.total || 0) / limit) || 1,
     };
+  }
+
+  async getAdminById(id: string): Promise<any> {
+    const a = await this.alertsRepository.findById(id);
+    if (!a) throw new NotFoundException(`Không tìm thấy alert ${id}`);
+    return {
+      id: a.id,
+      severity: a.severity,
+      type: a.type,
+      message: a.payload?.reason || a.payload?.metric || `Cảnh báo ${a.type}`,
+      source: a.deviceId ? `Thiết bị ${a.deviceId.slice(0, 8)}` : 'Hệ thống',
+      deviceId: a.deviceId,
+      userId: a.subjectId,
+      userName: `Bệnh nhân (${a.subjectId ? a.subjectId.slice(0, 8) : 'IoT'})`,
+      status: a.status === 'OPEN' ? 'PENDING' : a.status,
+      acknowledged: a.status === 'ACKNOWLEDGED' || a.status === 'RESOLVED',
+      resolved: a.status === 'RESOLVED',
+      createdAt: a.receivedAt ? new Date(a.receivedAt).toISOString() : new Date().toISOString(),
+      acknowledgedAt: a.acknowledgedAt ? new Date(a.acknowledgedAt).toISOString() : undefined,
+      resolvedAt: a.resolvedAt ? new Date(a.resolvedAt).toISOString() : undefined,
+      metadata: a.payload,
+    };
+  }
+
+  async updateStatusAdmin(id: string, status: 'ACKNOWLEDGED' | 'RESOLVED'): Promise<any> {
+    const alert = await this.alertsRepository.findById(id);
+    if (!alert) throw new NotFoundException(`Không tìm thấy alert ${id}`);
+    const updated = await this.alertsRepository.updateStatus(id, status as AlertStatus);
+    this.realtime.broadcastStatusChange(id, status);
+    return { success: true, alert: updated };
   }
 
   async listForSubject(subjectId: string, page = 1, pageSize = 20): Promise<any> {

@@ -1,7 +1,7 @@
 import type { Socket } from 'node:net';
 import { PacketBuffer, parsePacket } from '@carenest/iot-codec';
 import { createLogger } from '@carenest/shared-utils';
-import { PacketDispatcher } from '../handlers/packet-dispatcher.js';
+import { PacketDispatcher, notifyDisconnectDirect } from '../handlers/packet-dispatcher.js';
 import { SessionManager } from '../sessions/session-manager.js';
 
 const logger = createLogger({ service: 'connection-handler' });
@@ -46,6 +46,7 @@ export function handleConnection(socket: Socket): void {
   socket.on('close', () => {
     if (boundDeviceId) {
       sessions.unregister(boundDeviceId);
+      void notifyDisconnectDirect(boundDeviceId);
     }
     logger.info({ remoteAddress, boundDeviceId }, 'Socket closed and unregistered');
   });

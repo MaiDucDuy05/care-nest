@@ -48,6 +48,23 @@ export class DevicesService {
     return this.devicesRepository.updateHeartbeat(deviceId, battery);
   }
 
+  async recordTelemetry(body: {
+    imei: string;
+    battery?: number;
+    type?: string;
+    data?: any;
+  }) {
+    return this.devicesRepository.recordTelemetry(body);
+  }
+
+  isLive(deviceIdOrImei: string): boolean {
+    return this.devicesRepository.isLive(deviceIdOrImei);
+  }
+
+  setDisconnected(imei: string) {
+    this.devicesRepository.setDisconnected(imei);
+  }
+
   /**
    * Admin-only provisioning. Delegates to ActivationService for IMEI
    * validation + DB-side uniqueness check. Returns the created Device.

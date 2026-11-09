@@ -8,6 +8,7 @@ const producer = new TypedProducer('iot-gateway');
 export class TelemetryPublisher {
   static async publishLocation(data: {
     deviceId: string;
+    userId?: string;
     lat: number;
     lon: number;
     timestamp: string;
@@ -38,6 +39,7 @@ export class TelemetryPublisher {
     topic: typeof KAFKA_TOPICS.IOT_SOS_RECEIVED | typeof KAFKA_TOPICS.IOT_FALL_RECEIVED,
     data: {
       deviceId: string;
+      userId?: string;
       timestamp: string;
       lat?: number;
       lon?: number;

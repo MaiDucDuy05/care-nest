@@ -48,7 +48,8 @@ export class RealtimeGateway implements OnModuleInit, OnModuleDestroy {
         const payload: any = await this.jwtService.verifyAsync(token, {
           secret: process.env.JWT_SECRET || 'care-nest-jwt-secret-dev-2026',
         });
-        (socket as any).userId = payload.sub;
+        (socket as any).userId = payload.sub ?? payload.id ?? payload.userId;
+        (socket as any).role = payload.role ?? (Array.isArray(payload.roles) ? payload.roles[0] : undefined);
         next();
       } catch {
         next(new Error('Invalid token'));
@@ -57,9 +58,14 @@ export class RealtimeGateway implements OnModuleInit, OnModuleDestroy {
 
     this.io.on('connection', (socket) => {
       const userId = (socket as any).userId;
+      const role = (socket as any).role;
       if (userId) {
         socket.join(`user:${userId}`);
-        this.logger.log(`WS client connected for user:${userId}`);
+        this.logger.log(`WS client connected for user:${userId} (role: ${role || 'user'})`);
+      }
+      if (role === 'ADMIN' || role === 'MEDICAL_REVIEWER') {
+        socket.join('role:admin');
+        this.logger.log(`WS client joined role:admin (${userId})`);
       }
 
       // TODO(vitals-realtime): web-buyer's useRealtimeVitals hook connects to
@@ -79,16 +85,35 @@ export class RealtimeGateway implements OnModuleInit, OnModuleDestroy {
 
   broadcastToSubject(subjectId: string, event: string, payload: unknown): void {
     if (!this.io) return;
-    this.io.to(`user:${subjectId}`).emit(event, payload);
+    if (subjectId) {
+      this.io.to(`user:${subjectId}`).emit(event, payload);
+      this.io.to(`user:${subjectId}`).emit('alert:new', payload);
+    }
+    // Also broadcast to admin portal room
+    this.io.to('role:admin').emit(event, payload);
+    this.io.to('role:admin').emit('alert:new', payload);
+
     // Fan out to accepted caregivers with receiveAlerts — cached 60s so a
     // burst of alerts for the same subject doesn't hammer the DB. A
     // revoked caregiver may still receive events for up to that TTL;
     // accepted tradeoff (no cross-service cache invalidation on revoke).
-    void this.getCaregiverIds(subjectId).then((ids) => {
-      for (const caretakerId of ids) {
-        this.io?.to(`user:${caretakerId}`).emit(event, payload);
-      }
-    });
+    if (subjectId) {
+      void this.getCaregiverIds(subjectId).then((ids) => {
+        for (const caretakerId of ids) {
+          this.io?.to(`user:${caretakerId}`).emit(event, payload);
+          this.io?.to(`user:${caretakerId}`).emit('alert:new', payload);
+        }
+      });
+    }
+  }
+
+  broadcastStatusChange(alertId: string, status: string): void {
+    if (!this.io) return;
+    if (status === 'ACKNOWLEDGED') {
+      this.io.emit('alert:ack', { id: alertId });
+    } else if (status === 'RESOLVED') {
+      this.io.emit('alert:resolve', { id: alertId });
+    }
   }
 
   private async getCaregiverIds(subjectId: string): Promise<string[]> {

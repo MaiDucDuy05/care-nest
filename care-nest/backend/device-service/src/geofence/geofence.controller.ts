@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Put, Patch, Delete, Param, Body, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Param, Query, Body, UseGuards, BadRequestException } from '@nestjs/common';
 import { GeofenceService } from './geofence.service.js';
+import { CareAccessService } from '../caregivers/care-access.service.js';
 import { CreateGeofenceSchema, UpdateGeofenceSchema } from './geofence.dto.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -7,10 +8,22 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 @Controller('geofences')
 @UseGuards(JwtAuthGuard)
 export class GeofenceController {
-  constructor(private readonly geofenceService: GeofenceService) {}
+  constructor(
+    private readonly geofenceService: GeofenceService,
+    private readonly careAccess: CareAccessService,
+  ) {}
 
   @Get()
-  async list(@CurrentUser() user: { id: string }): Promise<any> {
+  async list(
+    @CurrentUser() user: { id: string },
+    @Query('patientId') patientId?: string,
+    @Query('userId') queryUserId?: string,
+  ): Promise<any> {
+    const targetUserId = patientId || queryUserId;
+    if (targetUserId && targetUserId !== user.id) {
+      await this.careAccess.assertSubjectAccess(user.id, targetUserId, 'viewHealth');
+      return this.geofenceService.listForUser(targetUserId);
+    }
     return this.geofenceService.listForUser(user.id);
   }
 

@@ -24,11 +24,35 @@ export class DevicesController {
     private readonly careAccess: CareAccessService,
   ) {}
 
+  @Post('internal/telemetry')
+  async recordTelemetry(
+    @Body()
+    body: {
+      imei: string;
+      battery?: number;
+      type?: string;
+      data?: any;
+    },
+  ) {
+    if (!body?.imei) throw new BadRequestException('imei is required');
+    return this.devicesService.recordTelemetry(body);
+  }
+
+  @Post('internal/disconnect')
+  async recordDisconnect(@Body() body: { imei: string }) {
+    if (!body?.imei) throw new BadRequestException('imei is required');
+    this.devicesService.setDisconnected(body.imei);
+    return { success: true };
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   async getMyDevices(@CurrentUser() user: { id: string }) {
     const assignments = await this.assignmentsService.getAssignmentsByUser(user.id);
-    return assignments.map((a) => a.device);
+    return assignments.map((a) => ({
+      ...a.device,
+      isLive: this.devicesService.isLive(a.device.deviceId),
+    }));
   }
 
   @Get()

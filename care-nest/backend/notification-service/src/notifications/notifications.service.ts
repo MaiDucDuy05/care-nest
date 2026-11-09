@@ -69,6 +69,9 @@ export class NotificationsService {
     // Pick the first successful result, if any
     const success = results.find((r) => !r.error);
     if (success) {
+      if ((success as any).channel) {
+        await this.notificationsRepository.updateChannel(notif.id, (success as any).channel);
+      }
       return this.notificationsRepository.markSent(notif.id, success.providerMessageId);
     }
     const firstError = results.find((r) => r.error)?.error ?? 'All channels failed';

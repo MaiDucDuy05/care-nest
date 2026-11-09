@@ -74,12 +74,24 @@ export class NotificationKafkaConsumer implements OnModuleInit, OnModuleDestroy 
         });
       } else if (topic === KAFKA_TOPICS.ALERT_TRIGGERED) {
         const e = value as AlertTriggeredEvent;
-        const template = e.type === 'SOS' ? 'alert.sos' : e.type === 'FALL' ? 'alert.fall' : 'alert.vitals';
+        const template =
+          e.type === 'SOS'
+            ? 'alert.sos'
+            : e.type === 'FALL'
+            ? 'alert.fall'
+            : e.type === 'GEOFENCE_EXIT'
+            ? 'alert.geofence_exit'
+            : 'alert.vitals';
+        const payload: Record<string, unknown> = {
+          userName: 'Thiết bị người thân',
+          occurredAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          ...(e.payload || {}),
+        };
         await this.notificationsService.send({
           userId: e.subjectId,
           channel: undefined, // dispatcher picks — critical alerts fan out
           templateKey: template,
-          payload: e.payload as Record<string, unknown>,
+          payload,
         });
       } else if (topic === KAFKA_TOPICS.NOTIFICATION_REQUESTS) {
         const e = value as NotificationRequestEvent;

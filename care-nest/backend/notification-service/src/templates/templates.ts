@@ -27,6 +27,8 @@ export type TemplateKey =
   | 'alert.sos'
   | 'alert.fall'
   | 'alert.vitals'
+  | 'alert.geofence_exit'
+  | 'geofence.exit'
   | 'alert.low_battery'
   | 'subscription.renewed'
   | 'subscription.expiring'
@@ -95,6 +97,14 @@ const TEMPLATES: Record<TemplateKey, TemplateDef> = {
   'alert.vitals': {
     subject: '⚠️ Cảnh báo chỉ số sức khỏe',
     body: 'Chỉ số bất thường: {{metric}} = {{value}} (lúc {{occurredAt}}). Vui lòng kiểm tra.',
+  },
+  'alert.geofence_exit': {
+    subject: '📍 CẢNH BÁO RỜI VÙNG AN TOÀN',
+    body: 'Thiết bị người thân vừa rời khỏi vùng an toàn lúc {{occurredAt}}. Tọa độ: {{currentLat}}, {{currentLon}}.',
+  },
+  'geofence.exit': {
+    subject: '📍 CẢNH BÁO RỜI VÙNG AN TOÀN',
+    body: 'Thiết bị người thân vừa rời khỏi vùng an toàn lúc {{occurredAt}}. Tọa độ: {{currentLat}}, {{currentLon}}.',
   },
   'alert.low_battery': {
     subject: '🔋 Pin thiết bị yếu',

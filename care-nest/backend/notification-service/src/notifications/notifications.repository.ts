@@ -11,7 +11,7 @@ export class NotificationsRepository {
 
   async create(data: {
     userId: string;
-    channel: any;
+    channel?: any;
     templateKey: string;
     payload: any;
     subject?: string;
@@ -20,13 +20,20 @@ export class NotificationsRepository {
     return (await this.prisma.notification.create({
       data: {
         userId: data.userId,
-        channel: data.channel,
+        channel: data.channel || 'IN_APP',
         templateKey: data.templateKey,
-        payload: data.payload,
+        payload: data.payload || {},
         subject: data.subject,
         body: data.body,
         status: 'QUEUED',
       },
+    })) as unknown as Notification;
+  }
+
+  async updateChannel(id: string, channel: any): Promise<Notification> {
+    return (await this.prisma.notification.update({
+      where: { id },
+      data: { channel },
     })) as unknown as Notification;
   }
 
