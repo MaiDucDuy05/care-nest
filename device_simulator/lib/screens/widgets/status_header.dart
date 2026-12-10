@@ -37,6 +37,39 @@ class StatusHeader extends StatelessWidget {
           const SizedBox(width: 12),
           _InfoChip(label: 'Type', value: deviceType),
           const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            margin: const EdgeInsets.only(right: 14),
+            decoration: BoxDecoration(
+              color: provider.bleAdvertising
+                  ? Colors.teal.withOpacity(0.2)
+                  : Colors.grey.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: provider.bleAdvertising ? Colors.tealAccent : Colors.grey.shade700,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  provider.bleAdvertising ? Icons.bluetooth_searching : Icons.bluetooth_disabled,
+                  size: 13,
+                  color: provider.bleAdvertising ? Colors.tealAccent : Colors.grey,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  provider.bleAdvertising ? 'BLE ON' : 'BLE OFF',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: provider.bleAdvertising ? Colors.tealAccent : Colors.grey,
+                  ),
+                ),
+              ],
+            ),
+          ),
           Icon(Icons.circle, size: 10, color: AppColors.forStatus(status)),
           const SizedBox(width: 6),
           Text(

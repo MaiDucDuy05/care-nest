@@ -140,6 +140,7 @@ class _ActionButtonsState extends State<ActionButtons> {
   Widget build(BuildContext context) {
     final p = context.watch<DeviceProvider>();
     final online = p.status == DeviceStatus.online;
+    final canTx = p.canTransmit;
     final offline = p.status == DeviceStatus.offline;
     final s = p.scenarioSettings;
 
@@ -162,6 +163,11 @@ class _ActionButtonsState extends State<ActionButtons> {
                     color: const Color(0xFF238636),
                   ),
                   _Btn('Disconnect', !offline ? p.disconnect : null),
+                  _Btn(
+                    p.bleAdvertising ? 'Stop BLE' : 'Start BLE',
+                    p.toggleBleAdvertising,
+                    color: p.bleAdvertising ? const Color(0xFFDA3633) : const Color(0xFF0E7490),
+                  ),
                   _Btn('Clear Log', p.clearLogs),
                   _Btn('Device Config', p.openSettings),
                 ],
@@ -216,7 +222,7 @@ class _ActionButtonsState extends State<ActionButtons> {
                     const SizedBox(width: 6),
                     Switch(
                       value: p.isAutoSimulating,
-                      onChanged: online ? (_) => p.toggleAutoSimulation() : null,
+                      onChanged: canTx ? (_) => p.toggleAutoSimulation() : null,
                       activeColor: const Color(0xFF58A6FF),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
@@ -259,7 +265,7 @@ class _ActionButtonsState extends State<ActionButtons> {
                   label: '🟢 Khỏe mạnh (Bình thường)',
                   tooltip: 'Gửi đồng thời: HR ${s.normalHr}, BP ${s.normalSys}/${s.normalDia}, SpO2 ${s.normalOxy}%, ${s.normalTemp}°C, GPS nhà, Pin ${s.normalBattery}%',
                   backgroundColor: const Color(0xFF238636),
-                  onPressed: online ? p.sendNormalBatch : null,
+                  onPressed: canTx ? p.sendNormalBatch : null,
                 ),
                 // 2. SOS
                 _ScenarioBtn(
@@ -280,49 +286,49 @@ class _ActionButtonsState extends State<ActionButtons> {
                   label: '🫁 Tụt Oxy (${s.lowOxy}%)',
                   tooltip: 'Cảnh báo suy hô hấp: SpO2 < 92%',
                   backgroundColor: const Color(0xFF8957E5),
-                  onPressed: online ? p.sendScenarioLowOxygen : null,
+                  onPressed: canTx ? p.sendScenarioLowOxygen : null,
                 ),
                 // 5. High Fever
                 _ScenarioBtn(
                   label: '🌡️ Sốt cao (${s.highTemp}°C)',
                   tooltip: 'Cảnh báo sốt cao: Thân nhiệt >= 38.5°C',
                   backgroundColor: const Color(0xFFE36209),
-                  onPressed: online ? p.sendScenarioHighFever : null,
+                  onPressed: canTx ? p.sendScenarioHighFever : null,
                 ),
                 // 6. Hypothermia
                 _ScenarioBtn(
                   label: '🥶 Hạ thân nhiệt (${s.lowTemp}°C)',
                   tooltip: 'Cảnh báo hạ nhiệt: Thân nhiệt < 35.0°C',
                   backgroundColor: const Color(0xFF0075CA),
-                  onPressed: online ? p.sendScenarioHypothermia : null,
+                  onPressed: canTx ? p.sendScenarioHypothermia : null,
                 ),
                 // 7. High HR
                 _ScenarioBtn(
                   label: '💓 Tim nhanh (${s.highHr} bpm)',
                   tooltip: 'Cảnh báo tim đập nhanh: HR > 120 bpm',
                   backgroundColor: const Color(0xFFD03592),
-                  onPressed: online ? p.sendScenarioTachycardia : null,
+                  onPressed: canTx ? p.sendScenarioTachycardia : null,
                 ),
                 // 8. Low HR
                 _ScenarioBtn(
                   label: '💔 Tim chậm (${s.lowHr} bpm)',
                   tooltip: 'Cảnh báo tim đập chậm: HR < 50 bpm',
                   backgroundColor: const Color(0xFF6E40C9),
-                  onPressed: online ? p.sendScenarioBradycardia : null,
+                  onPressed: canTx ? p.sendScenarioBradycardia : null,
                 ),
                 // 9. High BP
                 _ScenarioBtn(
                   label: '🩸 H.Áp cao (${s.highSys}/${s.highDia})',
                   tooltip: 'Cảnh báo tăng huyết áp kịch phát (>=180/120)',
                   backgroundColor: const Color(0xFFB62324),
-                  onPressed: online ? p.sendScenarioHypertension : null,
+                  onPressed: canTx ? p.sendScenarioHypertension : null,
                 ),
                 // 10. Low BP
                 _ScenarioBtn(
                   label: '📉 H.Áp thấp (${s.lowSys}/${s.lowDia})',
                   tooltip: 'Cảnh báo tụt huyết áp (<90/60)',
                   backgroundColor: const Color(0xFF9E6A03),
-                  onPressed: online ? p.sendScenarioHypotension : null,
+                  onPressed: canTx ? p.sendScenarioHypotension : null,
                 ),
                 // 11. Geofence Alert
                 _ScenarioBtn(

@@ -11,6 +11,7 @@ import {
 import { Roles, RolesGuard } from '@carenest/nestjs-common';
 import { DevicesService } from './devices.service.js';
 import { RegisterDeviceSchema } from './dto/register-device.dto.js';
+import { BleTelemetrySchema } from './dto/ble-telemetry.dto.js';
 import { AssignmentsService } from '../assignments/assignments.service.js';
 import { CareAccessService } from '../caregivers/care-access.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
@@ -63,6 +64,21 @@ export class DevicesController {
     @Query('pageSize') pageSize = '20',
   ) {
     return this.devicesService.listDevices(parseInt(page, 10), parseInt(pageSize, 10));
+  }
+
+  @Post(':id/ble-telemetry')
+  @UseGuards(JwtAuthGuard)
+  async recordBleTelemetry(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
+    const parsed = BleTelemetrySchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.errors);
+    }
+    const subjectId = await this.careAccess.assertDeviceAccess(user.id, id, 'viewHealth');
+    return this.devicesService.recordBleTelemetry(id, subjectId, parsed.data);
   }
 
   @Get(':id/telemetry/latest')

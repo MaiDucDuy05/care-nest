@@ -3,14 +3,21 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
+import { KAFKA_TOPICS } from '@carenest/shared-config';
+import { TypedProducer } from '@carenest/shared-kafka';
 import { DevicesRepository } from './devices.repository.js';
 import { RegisterDeviceDto } from './dto/register-device.dto.js';
+import { BleTelemetryDto } from './dto/ble-telemetry.dto.js';
 import { ActivationService } from '../activation/activation.service.js';
 import type { Device, DeviceActivationCode } from '@carenest/database';
 
 @Injectable()
 export class DevicesService {
+  private readonly logger = new Logger(DevicesService.name);
+  private readonly producer = new TypedProducer('device-service-ble');
+
   constructor(
     private readonly devicesRepository: DevicesRepository,
     private readonly activationService: ActivationService
@@ -55,6 +62,70 @@ export class DevicesService {
     data?: any;
   }) {
     return this.devicesRepository.recordTelemetry(body);
+  }
+
+  /**
+   * Ingest vital signs decoded by the CareNest BLE mobile companion app.
+   * Stores the reading in PostgreSQL/TimescaleDB and publishes a flat vitals
+   * event to Kafka so alert-service evaluates thresholds in real time.
+   */
+  async recordBleTelemetry(idOrImei: string, subjectId: string, dto: BleTelemetryDto) {
+    const systolic = dto.bloodPressureSystolic ?? dto.systolic;
+    const diastolic = dto.bloodPressureDiastolic ?? dto.diastolic;
+    const spo2 = dto.spo2 ?? dto.oxygen;
+    const temperature = dto.temperature ?? dto.bodyTempC;
+
+    const recordData: Record<string, unknown> = {
+      ...(dto.heartRate !== undefined && { heartRate: dto.heartRate }),
+      ...(systolic !== undefined && { bloodPressureSystolic: systolic }),
+      ...(diastolic !== undefined && { bloodPressureDiastolic: diastolic }),
+      ...(spo2 !== undefined && { spo2 }),
+      ...(temperature !== undefined && { temperature }),
+      ...(dto.protocol && { protocol: dto.protocol }),
+      ...(dto.rawHex && { rawHex: dto.rawHex }),
+      source: 'BLE_APP',
+    };
+
+    const updated = await this.devicesRepository.recordTelemetry({
+      imei: idOrImei,
+      battery: dto.battery,
+      type: dto.type || 'BLE_VITALS',
+      data: recordData,
+    });
+
+    if (!updated) {
+      throw new NotFoundException(`Thiết bị ${idOrImei} không tồn tại`);
+    }
+
+    if (process.env.KAFKA_BROKERS) {
+      // Non-blocking publish with timeout so a down Kafka broker never stalls HTTP telemetry ingestion
+      void Promise.race([
+        this.producer.publish(
+          KAFKA_TOPICS.IOT_VITALS_RECEIVED,
+          {
+            deviceId: updated.deviceId,
+            userId: subjectId,
+            ...(dto.heartRate !== undefined && { heartRate: dto.heartRate }),
+            ...(systolic !== undefined && { systolic }),
+            ...(diastolic !== undefined && { diastolic }),
+            ...(spo2 !== undefined && { oxygen: spo2 }),
+            ...(temperature !== undefined && { bodyTempC: temperature }),
+            measuredAt: dto.measuredAt || new Date().toISOString(),
+            source: 'BLE_APP',
+          },
+          { key: updated.deviceId }
+        ),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Kafka publish timeout')), 2000)),
+      ]).catch((err: any) => {
+        this.logger.warn(`Failed to publish BLE vitals to Kafka: ${err.message}`);
+      });
+    }
+
+    return {
+      success: true,
+      deviceId: updated.deviceId,
+      recorded: recordData,
+    };
   }
 
   isLive(deviceIdOrImei: string): boolean {

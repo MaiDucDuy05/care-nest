@@ -140,6 +140,7 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
   Widget build(BuildContext context) {
     final p = context.watch<DeviceProvider>();
     final online = p.status == DeviceStatus.online;
+    final canTx = p.canTransmit;
     final offline = p.status == DeviceStatus.offline;
     final s = p.scenarioSettings;
 
@@ -163,6 +164,11 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
                   color: const Color(0xFF238636),
                 ),
                 _HeaderBtn('Disconnect', !offline ? p.disconnect : null),
+                _HeaderBtn(
+                  p.bleAdvertising ? 'Stop BLE' : 'Start BLE',
+                  p.toggleBleAdvertising,
+                  color: p.bleAdvertising ? const Color(0xFFDA3633) : const Color(0xFF0E7490),
+                ),
                 _HeaderBtn('Clear Log', p.clearLogs),
                 _HeaderBtn('Device Setup', p.openSettings),
                 OutlinedButton.icon(
@@ -212,7 +218,7 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
                       const SizedBox(width: 4),
                       Switch(
                         value: p.isAutoSimulating,
-                        onChanged: online ? (_) => p.toggleAutoSimulation() : null,
+                        onChanged: canTx ? (_) => p.toggleAutoSimulation() : null,
                         activeColor: const Color(0xFF58A6FF),
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -227,20 +233,22 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
           Container(
             color: const Color(0xFF161B22),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 _TabPill(
                   label: '⚡ Kịch bản Test 1-Chạm (Presets)',
                   selected: _selectedTab == 0,
                   onTap: () => setState(() => _selectedTab = 0),
                 ),
-                const SizedBox(width: 8),
                 _TabPill(
                   label: '🛠️ Lệnh Thủ công (Manual Raw)',
                   selected: _selectedTab == 1,
                   onTap: () => setState(() => _selectedTab = 1),
                 ),
-                const Spacer(),
                 Text(
                   '${p.logs.length} gói tin',
                   style: const TextStyle(
@@ -266,7 +274,7 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
                         label: '🟢 Khỏe mạnh (Bình thường)',
                         tooltip: 'Gửi đồng thời: HR ${s.normalHr}, BP ${s.normalSys}/${s.normalDia}, SpO2 ${s.normalOxy}%, ${s.normalTemp}°C, GPS nhà, Pin ${s.normalBattery}%',
                         color: const Color(0xFF238636),
-                        onPressed: online ? p.sendNormalBatch : null,
+                        onPressed: canTx ? p.sendNormalBatch : null,
                       ),
                       _PresetBtn(
                         label: '🚨 SOS Khẩn cấp',
@@ -284,43 +292,43 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
                         label: '🫁 Tụt Oxy (${s.lowOxy}%)',
                         tooltip: 'Cảnh báo suy hô hấp: SpO2 < 92%',
                         color: const Color(0xFF8957E5),
-                        onPressed: online ? p.sendScenarioLowOxygen : null,
+                        onPressed: canTx ? p.sendScenarioLowOxygen : null,
                       ),
                       _PresetBtn(
                         label: '🌡️ Sốt cao (${s.highTemp}°C)',
                         tooltip: 'Cảnh báo sốt cao: Thân nhiệt >= 38.5°C',
                         color: const Color(0xFFE36209),
-                        onPressed: online ? p.sendScenarioHighFever : null,
+                        onPressed: canTx ? p.sendScenarioHighFever : null,
                       ),
                       _PresetBtn(
                         label: '🥶 Hạ nhiệt (${s.lowTemp}°C)',
                         tooltip: 'Cảnh báo hạ thân nhiệt: Thân nhiệt < 35.0°C',
                         color: const Color(0xFF0075CA),
-                        onPressed: online ? p.sendScenarioHypothermia : null,
+                        onPressed: canTx ? p.sendScenarioHypothermia : null,
                       ),
                       _PresetBtn(
                         label: '💓 Tim nhanh (${s.highHr} bpm)',
                         tooltip: 'Cảnh báo tim nhanh: HR > 120 bpm',
                         color: const Color(0xFFD03592),
-                        onPressed: online ? p.sendScenarioTachycardia : null,
+                        onPressed: canTx ? p.sendScenarioTachycardia : null,
                       ),
                       _PresetBtn(
                         label: '💔 Tim chậm (${s.lowHr} bpm)',
                         tooltip: 'Cảnh báo tim chậm: HR < 50 bpm',
                         color: const Color(0xFF6E40C9),
-                        onPressed: online ? p.sendScenarioBradycardia : null,
+                        onPressed: canTx ? p.sendScenarioBradycardia : null,
                       ),
                       _PresetBtn(
                         label: '🩸 H.Áp cao (${s.highSys}/${s.highDia})',
                         tooltip: 'Cảnh báo tăng huyết áp kịch phát (>=180/120)',
                         color: const Color(0xFFB62324),
-                        onPressed: online ? p.sendScenarioHypertension : null,
+                        onPressed: canTx ? p.sendScenarioHypertension : null,
                       ),
                       _PresetBtn(
                         label: '📉 H.Áp thấp (${s.lowSys}/${s.lowDia})',
                         tooltip: 'Cảnh báo tụt huyết áp (<90/60)',
                         color: const Color(0xFF9E6A03),
-                        onPressed: online ? p.sendScenarioHypotension : null,
+                        onPressed: canTx ? p.sendScenarioHypotension : null,
                       ),
                       _PresetBtn(
                         label: '📍 Rời vùng an toàn (GPS)',
@@ -363,7 +371,7 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
                       _PresetBtn(
                         label: 'BPHRT Dialog',
                         color: const Color(0xFF21262D),
-                        onPressed: online
+                        onPressed: canTx
                             ? () => _showParamDialog(
                                   title: 'BPHRT',
                                   fields: [
@@ -399,7 +407,7 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
                       _PresetBtn(
                         label: 'Oxygen Dialog',
                         color: const Color(0xFF21262D),
-                        onPressed: online
+                        onPressed: canTx
                             ? () => _showParamDialog(
                                   title: 'Oxygen',
                                   fields: [_Field('type', _oxType), _Field('oxy', _oxOxy)],
@@ -414,7 +422,7 @@ class _DeveloperConsoleState extends State<DeveloperConsole> {
                       _PresetBtn(
                         label: 'Btemp2 Dialog',
                         color: const Color(0xFF21262D),
-                        onPressed: online
+                        onPressed: canTx
                             ? () => _showParamDialog(
                                   title: 'Btemp2',
                                   fields: [_Field('Type', _tmpType), _Field('Temp', _tmpTemp)],

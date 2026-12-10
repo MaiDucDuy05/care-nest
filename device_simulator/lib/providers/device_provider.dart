@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../models/device_config.dart';
 import '../models/log_entry.dart';
 import '../models/scenario_settings.dart';
+import '../services/ble_peripheral_service.dart';
 import '../services/config_storage.dart';
 import '../services/tcp_client_service.dart';
 
@@ -16,6 +17,8 @@ class DeviceProvider extends ChangeNotifier {
   int _batteryLevel = 85;
 
   TcpClientService? _service;
+  final BlePeripheralService _ble = BlePeripheralService();
+  bool _bleAdvertising = false;
   StreamSubscription<ClientEvent>? _sub;
   Timer? _lkTimer;
 
@@ -37,6 +40,11 @@ class DeviceProvider extends ChangeNotifier {
   final Random _random = Random();
 
   DeviceProvider() {
+    _ble.onLog = (msg) => _appendLog(LogDirection.sent, '[BLE] $msg');
+    _ble.onAdvertisingChanged = (active) {
+      _bleAdvertising = active;
+      notifyListeners();
+    };
     _loadScenarioSettings();
   }
 
@@ -79,6 +87,8 @@ class DeviceProvider extends ChangeNotifier {
 
   DeviceConfig? get config => _config;
   DeviceStatus get status => _status;
+  bool get bleAdvertising => _bleAdvertising;
+  bool get canTransmit => _status == DeviceStatus.online || _bleAdvertising;
   List<LogEntry> get logs => List.unmodifiable(_logs);
   bool get showSettings => _showSettings;
   int get batteryLevel => _batteryLevel;
@@ -156,6 +166,20 @@ class DeviceProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> toggleBleAdvertising() async {
+    if (_bleAdvertising) {
+      await _ble.stop();
+      _lastActionStatus = 'Đã tắt phát sóng BLE Peripheral';
+    } else {
+      final name = 'CareNest-Watch-${_config?.deviceId.substring(0, (_config?.deviceId.length ?? 0) >= 4 ? 4 : 0) ?? "BLE"}';
+      final ok = await _ble.start(localName: name);
+      _lastActionStatus = ok
+          ? 'Đang phát sóng BLE ($name)'
+          : 'Không thể bật phát sóng BLE (kiểm tra Bluetooth máy)';
+    }
+    notifyListeners();
+  }
+
   void sendBphrt({
     int high = 120,
     int low = 80,
@@ -165,32 +189,44 @@ class DeviceProvider extends ChangeNotifier {
     int age = 30,
     int weight = 65,
   }) {
+    if (!canTransmit) return;
+    _currentHr = hr;
+    _currentSys = high;
+    _currentDia = low;
+    _lastActionStatus = 'Gửi BP: $high/$low, Tim: $hr bpm';
     if (_status == DeviceStatus.online) {
-      _currentHr = hr;
-      _currentSys = high;
-      _currentDia = low;
-      _lastActionStatus = 'Gửi BP: $high/$low, Tim: $hr bpm';
       _service?.sendBPHRT(high, low, hr, height, gender, age, weight);
-      notifyListeners();
     }
+    if (_bleAdvertising) {
+      unawaited(_ble.notifyBloodPressure(high, low, hr));
+    }
+    notifyListeners();
   }
 
   void sendOxygen({int type = 0, double oxy = 98.0}) {
+    if (!canTransmit) return;
+    _currentOxy = oxy;
+    _lastActionStatus = 'Gửi SpO2: $oxy%';
     if (_status == DeviceStatus.online) {
-      _currentOxy = oxy;
-      _lastActionStatus = 'Gửi SpO2: $oxy%';
       _service?.sendOxygen(type, oxy);
-      notifyListeners();
     }
+    if (_bleAdvertising) {
+      unawaited(_ble.notifySpo2(oxy.round(), _currentHr));
+    }
+    notifyListeners();
   }
 
   void sendBtemp2({int type = 0, double temp = 36.6}) {
+    if (!canTransmit) return;
+    _currentTemp = temp;
+    _lastActionStatus = 'Gửi Thân nhiệt: $temp°C';
     if (_status == DeviceStatus.online) {
-      _currentTemp = temp;
-      _lastActionStatus = 'Gửi Thân nhiệt: $temp°C';
       _service?.sendBtemp2(type, temp);
-      notifyListeners();
     }
+    if (_bleAdvertising) {
+      unawaited(_ble.notifyTemperature(temp));
+    }
+    notifyListeners();
   }
 
   void sendUd({
@@ -244,7 +280,7 @@ class DeviceProvider extends ChangeNotifier {
   // --- 1-Click Quick Scenarios ---
 
   void sendNormalBatch() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentHr = _scenarioSettings.normalHr;
     _currentSys = _scenarioSettings.normalSys;
     _currentDia = _scenarioSettings.normalDia;
@@ -262,18 +298,20 @@ class DeviceProvider extends ChangeNotifier {
     );
     sendOxygen(oxy: _scenarioSettings.normalOxy);
     sendBtemp2(temp: _scenarioSettings.normalTemp);
-    sendUd(
-      lat: _scenarioSettings.normalLat,
-      lon: _scenarioSettings.normalLon,
-      battery: _batteryLevel,
-      steps: _simulatedSteps,
-    );
-    sendLk(battery: _batteryLevel, steps: _simulatedSteps);
+    if (_status == DeviceStatus.online) {
+      sendUd(
+        lat: _scenarioSettings.normalLat,
+        lon: _scenarioSettings.normalLon,
+        battery: _batteryLevel,
+        steps: _simulatedSteps,
+      );
+      sendLk(battery: _batteryLevel, steps: _simulatedSteps);
+    }
     notifyListeners();
   }
 
   void sendScenarioLowOxygen() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentOxy = _scenarioSettings.lowOxy;
     _lastActionStatus = '🫁 CẢNH BÁO: Tụt oxy SpO2 ${_scenarioSettings.lowOxy}%';
     sendOxygen(oxy: _scenarioSettings.lowOxy);
@@ -281,7 +319,7 @@ class DeviceProvider extends ChangeNotifier {
   }
 
   void sendScenarioHighFever() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentTemp = _scenarioSettings.highTemp;
     _lastActionStatus = '🌡️ CẢNH BÁO: Sốt cao ${_scenarioSettings.highTemp}°C';
     sendBtemp2(temp: _scenarioSettings.highTemp);
@@ -289,7 +327,7 @@ class DeviceProvider extends ChangeNotifier {
   }
 
   void sendScenarioHypothermia() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentTemp = _scenarioSettings.lowTemp;
     _lastActionStatus = '🥶 CẢNH BÁO: Hạ thân nhiệt ${_scenarioSettings.lowTemp}°C';
     sendBtemp2(temp: _scenarioSettings.lowTemp);
@@ -297,7 +335,7 @@ class DeviceProvider extends ChangeNotifier {
   }
 
   void sendScenarioTachycardia() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentHr = _scenarioSettings.highHr;
     _lastActionStatus = '💓 CẢNH BÁO: Tim đập nhanh ${_scenarioSettings.highHr} bpm';
     sendBphrt(
@@ -309,7 +347,7 @@ class DeviceProvider extends ChangeNotifier {
   }
 
   void sendScenarioBradycardia() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentHr = _scenarioSettings.lowHr;
     _lastActionStatus = '💔 CẢNH BÁO: Tim đập chậm ${_scenarioSettings.lowHr} bpm';
     sendBphrt(
@@ -321,7 +359,7 @@ class DeviceProvider extends ChangeNotifier {
   }
 
   void sendScenarioHypertension() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentSys = _scenarioSettings.highSys;
     _currentDia = _scenarioSettings.highDia;
     _lastActionStatus = '🩸 CẢNH BÁO: Huyết áp cao ${_scenarioSettings.highSys}/${_scenarioSettings.highDia}';
@@ -334,7 +372,7 @@ class DeviceProvider extends ChangeNotifier {
   }
 
   void sendScenarioHypotension() {
-    if (_status != DeviceStatus.online) return;
+    if (!canTransmit) return;
     _currentSys = _scenarioSettings.lowSys;
     _currentDia = _scenarioSettings.lowDia;
     _lastActionStatus = '📉 CẢNH BÁO: Huyết áp thấp ${_scenarioSettings.lowSys}/${_scenarioSettings.lowDia}';
@@ -375,7 +413,7 @@ class DeviceProvider extends ChangeNotifier {
     if (_isAutoSimulating) {
       _stopAutoSimulate();
     } else {
-      if (_status != DeviceStatus.online) return;
+      if (!canTransmit) return;
       _startAutoSimulate();
     }
     notifyListeners();
@@ -399,7 +437,7 @@ class DeviceProvider extends ChangeNotifier {
   }
 
   void _runAutoSimulateTick() {
-    if (_status != DeviceStatus.online) {
+    if (!canTransmit) {
       _stopAutoSimulate();
       notifyListeners();
       return;
@@ -525,6 +563,7 @@ class DeviceProvider extends ChangeNotifier {
     _lkTimer?.cancel();
     _sub?.cancel();
     _service?.dispose();
+    unawaited(_ble.stop());
     super.dispose();
   }
 }
